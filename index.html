@@ -593,6 +593,7 @@ function normalizar(hdrIn, rowsIn, zonas) {
         efect[d] += b - a;
       }
     }
+    for (const [i, a0, b0, a1, b1] of secuenciarDia(hi, hf, validos, efect)) flag(orden[i], 'HI/HF', `Horas reacomodadas para que no se traslapen con otros registros del día: ${hms(a0)}-${hms(b0)} -> ${hms(a1)}-${hms(b1)}`);
     orden.forEach((r, i) => { if (hi[i] != null) rows[r][cHI] = hi[i]; if (hf[i] != null) rows[r][cHF] = hf[i]; });
 
     const te = [];
@@ -746,6 +747,20 @@ function cargarLotes(txt) {
   for (const it of txt.split('|')) { const [l, prog, cod] = it.split(':'); if (l) LOTES.set(l, { prog, cod }); }
 }
 
+/* Horas sin traslapes: con el tiempo efectivo de cada registro (ya repartido por cortes), las horas del día se vuelven
+   continuas en el orden de la secuencia: cada registro empieza donde termina el anterior. Conserva el inicio del día y el total. */
+function secuenciarDia(hi, hf, validos, efect) {
+  const cambiados = [];
+  if (!validos.length) return cambiados;
+  let cur = Math.min(...validos.map(i => hi[i]));
+  for (const i of validos.slice().sort((a, b) => a - b)) {
+    const nhi = cur, nhf = cur + efect[i];
+    if (nhi !== hi[i] || nhf !== hf[i]) cambiados.push([i, hi[i], hf[i], nhi, nhf]);
+    hi[i] = nhi; hf[i] = nhf; cur = nhf;
+  }
+  return cambiados;
+}
+
 /* ===== Motor de horas tipo Aplicadores (traslapes, contenidos, desplazamiento entre lotes) =====
    Usado por Mantenimiento. Recibe los índices del día ordenables y devuelve efectivos por fila. */
 function motorDia(rows, filas, c, flag, stats) {
@@ -784,6 +799,7 @@ function motorDia(rows, filas, c, flag, stats) {
     const act = validos.filter(i => hi[i] <= a && hf[i] >= b);
     if (act.length) { let d = act[0]; for (const i of act) if (hi[i] > hi[d] || (hi[i] === hi[d] && i > d)) d = i; efect[d] += b - a; }
   }
+  for (const [i, a0, b0, a1, b1] of secuenciarDia(hi, hf, validos, efect)) flag(orden[i], 'HI/HF', `Horas reacomodadas para que no se traslapen con otros registros del día: ${hms(a0)}-${hms(b0)} -> ${hms(a1)}-${hms(b1)}`);
   orden.forEach((r, i) => { if (hi[i] != null) rows[r][c.HI] = hi[i]; if (hf[i] != null) rows[r][c.HF] = hf[i]; });
   const te = [];
   orden.forEach((r, i) => {
@@ -869,8 +885,10 @@ function normalizarMantenimiento(hdrIn, rowsIn) {
     let orden = [];
     if (asis.length) orden = motorDia(rows, asis, c, flag, stats);
     orden.forEach((i, k) => { rows[i][c.SEQ] = k + 1; });
+    const finDia = orden.reduce((m, i) => rows[i][c.HF] != null && (m == null || rows[i][c.HF] > m) ? rows[i][c.HF] : m, null);
     sec.forEach((i, k) => {
       rows[i][c.SEQ] = orden.length + k + 1; rows[i][c.TE] = 0; rows[i][c.AE] = 0;
+      if (finDia != null && (rows[i][c.HI] !== finDia || rows[i][c.HF] !== finDia)) { flag(i, 'HI/HF', `${rows[i][c.SUB]} va con la CQCC del día: su tiempo queda en CQCC y sus horas ${hms(rows[i][c.HI])}-${hms(rows[i][c.HF])} -> ${hms(finDia)}-${hms(finDia)} para no traslaparse`); rows[i][c.HI] = finDia; rows[i][c.HF] = finDia; }
       if (!asis.length) flag(i, 'ASISTENCIA EFECTIVA', `${rows[i][c.SUB]} sin CQCC ese día: queda con asistencia 0`);
     });
     aus.forEach((i, k) => {
