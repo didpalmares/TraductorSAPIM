@@ -1499,7 +1499,7 @@ function normalizarArrendamiento(hdrIn, rowsIn) {
   recs.sort((a, b) => (a.fecha - b.fecha) || (a.cc - b.cc) || (a.orden - b.orden));
   const vistos = new Map(), porQ = new Map();
   for (const r of recs) {
-    const base = [PREFIJO_LLAVE, yymmdd(r.fecha), r.cc, r.cod].join('_'), n = (vistos.get(base) || 0) + 1; vistos.set(base, n);
+    const base = [PREFIJO_LLAVE, ymd(r.fecha), r.cc, r.cod].join('_'), n = (vistos.get(base) || 0) + 1; vistos.set(base, n);
     r.llave = n === 1 ? base : base + '_' + n;
     if (n > 1) obs.push([r.fila, r.fecha, r.nombre, r.cc, null, 'LLAVE', `Segundo arrendamiento el mismo día y con el mismo código: llave ${r.llave}. Verifica que no esté duplicado.`]);
     const kq = r.cc + '|' + r.cod + '|' + quincenaDe(r.fecha).label; porQ.set(kq, (porQ.get(kq) || 0) + r.valor);
@@ -1531,8 +1531,8 @@ function exportarArrendamiento(res) {
    Data cruda: FECHA (entrega; define la primera quincena), CC, NOMBRE, LABOR, COD ARTÍCULO, VALOR TOTAL, CUOTAS, DESCRIPCIÓN.
    Cada descuento se parte en N cuotas quincenales (pesos enteros; la última ajusta la diferencia) y sale una transacción por cuota,
    desde la quincena de la fecha y las siguientes. COMPENSATIONDATE = fecha inicial del corte (21 del mes anterior para Q1, 6 del mes para Q2).
-   Llave: 72_2_D<AAMMDDHHMMSS de creación>_<ARTÍCULO>[_n]_C<cuota>. La marca de creación hace que un descuento nuevo nunca reemplace
-   a uno anterior aunque coincidan persona, artículo y quincena; volver a montar el mismo archivo sí reemplaza (misma marca). */
+   Llave: 72_2_<AAAAMMDD de entrega>_<CC>_<ARTÍCULO>[_n]_C<cuota>, igual que las labores (antes: 72_2_D<creación>_<ARTÍCULO>…).
+   Un descuento distinto (otra fecha de entrega) siempre tiene otra llave; volver a montar el mismo descuento lo reemplaza. */
 let ARTICULOS = { MAC: 'MACHETE', PLI: 'PIEDRA LIMA', FMA: 'FUNDA DE MACHETE', PEI: 'PEINILLA', CHU: 'CHUZO', ROD: 'RODAMIENTO', TEX: 'TEXTIL' };
 const CONCEPTO_DSC = 'DESCUENTO HERRAMIENTA';
 const MAX_CUOTAS = 24;
@@ -1590,7 +1590,7 @@ function normalizarDescuentos(hdrIn, rowsIn) {
   recs.sort((a, b) => (a.cc - b.cc) || (a.fecha - b.fecha) || (a.orden - b.orden));
   const ids = new Map(), parecidos = new Map(), cuotas = [];
   for (const r of recs) {
-    const base = `${PREFIJO_LLAVE}_D${r.creado}_${r.cod}`, kk = r.cc + '|' + base, k = (ids.get(kk) || 0) + 1; ids.set(kk, k);
+    const base = [PREFIJO_LLAVE, ymd(r.fecha), r.cc, r.cod].join('_'), kk = r.cc + '|' + base, k = (ids.get(kk) || 0) + 1; ids.set(kk, k);
     r.id = k === 1 ? base : `${base}_${k}`;
     const pk = [r.cc, r.cod, r.total, r.n, r.fecha].join('|'); if (parecidos.has(pk)) obs.push([r.fila, r.fecha, r.nombre, r.cc, null, 'DUPLICADO', `Mismo artículo, valor, cuotas y fecha que la fila ${parecidos.get(pk)}: verifica que no sea el mismo descuento dos veces`]); else parecidos.set(pk, r.fila);
     const vals = cuotasDe(r.total, r.n); let q = { q: r.q0.q, m: r.q0.m, y: r.q0.y }, saldo = r.total;
@@ -1814,7 +1814,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
       pasos: [
         ['Codifica', 'COD ARRENDAMIENTO va en PRODUCTID, GA7 y GA9 (clave de la LT); el nombre del equipo en PRODUCTNAME. MS = MAQUINA STIHL CORTADORA DE PALMA.'],
         ['Días', 'VALUE = días de uso (quantity) y GA8 = DIAS. SAP paga días × valor día de LT_ARRENDAMIENTO_VALOR_UNITARIO (MS ≈ 9.980, tentativo). Avisa si pasa de 16 días en la quincena.'],
-        ['Llave', '72_2_AAMMDD_CC_COD (72 compañía, 2 sucursal). Si se repite el mismo día y código, el segundo va con _2 y queda en observaciones.'],
+        ['Llave', '72_2_AAAAMMDD_CC_COD (72 compañía TCO, 2 sucursal Plantación), igual que las labores. Si se repite el mismo día y código, el segundo va con _2 y queda en observaciones.'],
         ['Exporta', 'TXSTA con EVENTTYPEID ET_TCO_ARRENDAMIENTO, CHANNEL = LABOR, nombre en GA3, descripción en GA6 y concepto ARRENDAMIENTO en GA23; y TXTA con la posición = cédula.'],
       ],
       normalizar: (h, r) => normalizarArrendamiento(h, r), exportar: exportarArrendamiento,
@@ -1834,7 +1834,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
       pasos: [
         ['Difiere', 'Parte el valor total en N cuotas quincenales (pesos enteros; la última ajusta) desde la quincena de la fecha de entrega y las siguientes: 21 del mes anterior al 5 = Q1, 6 al 20 = Q2.'],
         ['Fecha', 'COMPENSATIONDATE de cada cuota = fecha inicial de su corte (21 o 6), así cada cuota cae en su periodo de SAP. Las cuotas futuras quedan montadas de una vez.'],
-        ['Llave', '72_2_D[AAMMDDHHMMSS de creación]_[ARTÍCULO]_C[cuota]. La marca de creación evita que un descuento nuevo reemplace a uno anterior del mismo artículo y quincena; volver a montar el mismo archivo sí lo reemplaza.'],
+        ['Llave', '72_2_AAAAMMDD_CC_ARTÍCULO_C[cuota] (72 compañía TCO, 2 sucursal Plantación; fecha de entrega), igual que las labores. Dos artículos iguales el mismo día para la misma persona van con _2. Volver a montar el mismo descuento lo reemplaza, no lo duplica.'],
         ['Exporta', 'TXSTA con EVENTTYPEID ET_TCO_DESCUENTOS, PRODUCTID = artículo, PRODUCTNAME = descripción, VALUE = cuota en COP, GA9 cuota (01 DE 06), GA10 valor total, GA11 id del descuento, GA12 quincena, GA13 saldo y GA23 DESCUENTO HERRAMIENTA; saldo por quincena en GN1 (saldo después de la cuota), GN2 (saldo antes), GN3 (valor total) y GN4 (cuotas pendientes); y TXTA con la posición = cédula.'],
       ],
       normalizar: (h, r) => normalizarDescuentos(h, r), exportar: exportarDescuentos,
