@@ -2268,6 +2268,33 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     for (const x of manDe('otros').concat(asisCtx())) { const cc = Number(x.cc); if (cc && !m.has(cc)) m.set(cc, x.nombre || ''); }
     return m;
   }
+  /* Aplicadores: los otros destajos bajan la cuota de la persona.
+     DPHAAP (hectáreas ya pagadas como ajuste): se descuenta esa misma cantidad de la meta de HA.
+     DPN por día criterio (DIAS): cada día descuenta 1 día de la meta de días, 5 horas de la de horas y 6 HA de la de HA. */
+  const AJ_DIA_CRIT = { DIAS: 1, HORAS: 5, HA: 6 };
+  function otrosRecs() {
+    if (LABOR === 'otros' && RES) return RES.recs;
+    const st = ESTADOS[CTX + '|otros']; if (st && st.RES) return st.RES.recs;
+    return manDe('otros').concat(asisCtx());
+  }
+  function ajustesCuota() {
+    const m = new Map(); if (CTX !== 'aplicadores') return m;
+    for (const r of otrosRecs()) {
+      const cc = Number(r.cc), v = Number(r.valor) || 0; if (!cc) continue;
+      const o = m.get(cc) || { dphaap: 0, dias: 0 };
+      if (r.cod === 'DPHAAP' || r.unidad === 'HECTAREAS') o.dphaap += v; else if (r.unidad === 'DIAS') o.dias += 1; else continue;
+      m.set(cc, o);
+    }
+    for (const o of m.values()) { o.HA = pyRound(o.dphaap + AJ_DIA_CRIT.HA * o.dias, 2); o.HORAS = AJ_DIA_CRIT.HORAS * o.dias; o.DIAS = AJ_DIA_CRIT.DIAS * o.dias;
+      o.nota = [o.dphaap ? `${fmtN(o.dphaap, o.dphaap % 1 ? 2 : 0)} HA por DPHAAP` : '', o.dias ? `${o.dias} día${o.dias > 1 ? 's' : ''} criterio` : ''].filter(Boolean).join(' y '); }
+    return m;
+  }
+  // Cuota de una persona: la editada a mano manda; si no, la general menos el ajuste por otros destajos
+  function cuotaDe(cc, key, G, AJ) {
+    const o = OVR.get(cc); if (o && o[key] != null) return { v: o[key], tipo: 'manual' };
+    const a = AJ.get(cc); if (a && a[key]) return { v: Math.max(0, pyRound(G[key] - a[key], 2)), tipo: 'auto', a };
+    return { v: G[key], tipo: 'general' };
+  }
   function personas() {
     const cfg = L(), m = new Map(), solo = new Set();
     for (const r of RES.rows) { const cc = cfg.ccDe(RES, r); if (cc != null && !m.has(cc)) m.set(cc, cfg.nombreDe(RES, r)); }
@@ -2279,7 +2306,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
   }
   function resumenDet(n) { const vis = new Set(RES ? personas().map(p => p.cc) : []), nOvr = [...OVR.keys()].filter(cc => vis.has(cc)).length; const so = RES && SUB === 'principal' ? personas().filter(p => p.otros).length : 0; $('iDet').textContent = `${fmtN(n)} personas${so ? ` (${fmtN(so)} solo con otros destajos)` : ''} · ${nOvr ? fmtN(nOvr) + ' con cuota diferente a la general' : 'todas con la cuota general'}`; }
   function pintarDetalle() {
-    const cfg = LM(), G = generales(), lista = personas();
+    const cfg = LM(), G = generales(), lista = personas(), AJ = ajustesCuota();
     resumenDet(lista.length);
     if ($('detalle').hidden) return;
     $('detHead').innerHTML = `<tr><th>Cédula</th><th>Nombre</th>${cfg.cuotas.map(q => `<th class="num">${esc(q.label)}</th>`).join('')}<th></th></tr>`;
@@ -2288,7 +2315,8 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     $('detBody').innerHTML = vis.map(p => {
       const o = OVR.get(p.cc) || {}, ed = EDIT.has(p.cc);
       const celdas = cfg.cuotas.map(c => {
-        const dif = o[c.key] != null, v = dif ? o[c.key] : G[c.key];
+        const cu = cuotaDe(p.cc, c.key, G, AJ), dif = cu.tipo === 'manual', v = cu.v;
+        if (cu.tipo === 'auto' && !ed) return `<td class="num dif" title="Ajuste automático por otros destajos">${fmtMeta(v, c)} <small>(general ${fmtMeta(G[c.key], c)} − ${fmtMeta(cu.a[c.key], c)}: ${esc(cu.a.nota)})</small></td>`;
         if (ed) return `<td class="num"><input class="det-in" type="number" min="0" step="${c.unidad === 'INTEGER' ? 1 : 0.01}" value="${isNaN(v) ? '' : v}" data-cc="${p.cc}" data-k="${c.key}" aria-label="${esc(c.label)} de ${esc(p.nombre)}"></td>`;
         return `<td class="num${dif ? ' dif' : ''}">${isNaN(v) ? '—' : fmtMeta(v, c)}${dif ? ` <small>(general ${isNaN(G[c.key]) ? '—' : fmtMeta(G[c.key], c)})</small>` : ''}</td>`;
       }).join('');
@@ -2316,8 +2344,9 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
   $('detBody').addEventListener('change', e => {
     const t = e.target; if (!t || !t.dataset || !t.dataset.k) return;
     const cc = Number(t.dataset.cc), k = t.dataset.k, v = parseFloat(t.value), G = generales();
-    const o = { ...(OVR.get(cc) || {}) };
-    if (isNaN(v) || v === G[k]) delete o[k]; else o[k] = v;
+    const o = { ...(OVR.get(cc) || {}) }; delete o[k]; OVR.set(cc, o);
+    const base = cuotaDe(cc, k, G, ajustesCuota()).v; // general o general menos ajuste
+    if (!isNaN(v) && v !== base) o[k] = v;
     if (Object.keys(o).length) OVR.set(cc, o); else OVR.delete(cc);
     resumenDet(personas().length);
   });
@@ -2338,9 +2367,12 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     try { localStorage.setItem('normalizador-metas-' + metaKey(), JSON.stringify(Object.fromEntries(cuotas.map(q => [q.key, q.valor])))); } catch (err) {}
     const p = periodo();
     const otrosCc = cfg === cfgT ? [...otrosPersonas().keys()] : [], ccs = RES.rows.map(r => cfgT.ccDe(RES, r)).filter(v => v != null).concat(EXTRA, otrosCc);
-    const out = generarPLQUCuotas(ccs, f(p.ini, 'mdy'), f(p.fin, 'mdy'), cuotas, cfg.excluir, OVR);
+    const G = generales(), AJ = ajustesCuota(), porCC = new Map();
+    for (const cc of new Set(ccs)) { const o = {}; for (const q of cuotas) { const cu = cuotaDe(cc, q.key, G, AJ); if (cu.tipo !== 'general') o[q.key] = cu.v; } if (Object.keys(o).length) porCC.set(cc, o); }
+    const nAj = [...new Set(ccs)].filter(cc => AJ.has(cc)).length;
+    const out = generarPLQUCuotas(ccs, f(p.ini, 'mdy'), f(p.fin, 'mdy'), cuotas, cfg.excluir, porCC);
     const nInd = [...new Set(ccs)].filter(cc => OVR.has(cc)).length;
-    $('iPlqu').textContent = `${out.posiciones} posiciones · ${out.lineas} líneas${nInd ? ' · ' + nInd + ' con cuota individual' : ''}`;
+    $('iPlqu').textContent = `${out.posiciones} posiciones · ${out.lineas} líneas${nInd ? ' · ' + nInd + ' con cuota individual' : ''}${nAj ? ' · ' + nAj + ' con cuota ajustada por DPHAAP o día criterio' : ''}`;
     const nPlqu = cfg === cfgT ? nombreSAP('PLQU', stamp()) : `PLQU_${cfg.prefijo}_OTROS_DESTAJOS_${stamp()}.txt`.toUpperCase();
     guardar(nPlqu, out.text);
     window.Nube?.registrarCorrida?.({ labor: LABOR, nombreLabor: cfgT.nombre, tipo: 'PLQU', archivo: ARCHIVO, base: BASE, n: out.lineas, nombres: [nPlqu], plqu: out.text });
