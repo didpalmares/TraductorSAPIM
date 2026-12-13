@@ -370,6 +370,7 @@ footer.pie img { height: 34px; opacity: .9; }
     </div>
     <div class="hint" id="habiles"></div>
     <div id="fueraQ" class="note warn" hidden></div>
+    <div class="row" style="margin:4px 0"><button type="button" class="btn ghost sm" id="bQDatos">↺ Volver a la quincena de los datos</button><span class="hint">La quincena se elige sola con las fechas de los datos.</span></div>
     <div class="grid-form" id="metas"></div>
     <div class="row"><button type="button" class="btn ghost" id="bDetalle">Ver detalle por persona</button><span class="hint" id="iDet"></span></div>
     <div id="detalle" hidden>
@@ -2079,17 +2080,10 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     $('iTa').textContent = `${fmtN(EXP.n)} líneas · POSITIONNAME = cédula`;
     pintarValue();
 
-    if (prev) { $('mes').value = prev.mes; setQ(prev.Q); }
-    else {
-      const t = serialParts(fMin);
-      let y = t.y, m = t.m; Q = 2;
-      if (t.d >= 21) { Q = 1; m++; if (m > 12) { m = 1; y++; } } else if (t.d <= 5) Q = 1;
-      $('mes').value = `${y}-${String(m).padStart(2, '0')}`;
-      setQ(Q);
-    }
-    const fuera = fechas.filter(f => { const p = periodo(); const ms = Date.UTC(serialParts(f).y, serialParts(f).m - 1, serialParts(f).d); return p && (ms < p.ini || ms >= p.fin); }).length;
-    $('fueraQ').hidden = !fuera;
-    $('fueraQ').textContent = fuera ? `${fmtN(fuera)} registros tienen fecha fuera de la quincena sugerida. Revisa el mes y la quincena antes de descargar el PLQU.` : '';
+    // Quincena de las metas: siempre la de los datos (la que tiene más registros), para no montar cuotas en otro periodo
+    QDAT = quincenaDatos(fechas);
+    if (QDAT) { $('mes').value = `${QDAT.y}-${p2(QDAT.m)}`; setQ(QDAT.q); }
+    avisoQuincena();
     if (prev) {
       $('detQ').value = prev.detQ; $('detSolo').checked = prev.detSolo;
       $('detalle').hidden = !prev.detalle; $('bDetalle').textContent = prev.detalle ? 'Ocultar detalle' : 'Ver detalle por persona';
@@ -2227,8 +2221,26 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     }
     $('habiles').textContent = `Referencia: ${dias} días de lunes a sábado${fes.length ? ' descontando festivos (' + fes.join(', ') + ')' : ', sin festivos'}. Confirma las metas con la definición de la quincena.`;
   }
+  // Quincena con más registros (21 del mes anterior al 5 = Q1; 6 al 20 = Q2)
+  let QDAT = null;
+  function quincenaDatos(fechas) {
+    const c = new Map();
+    for (const f of fechas) { const q = quincenaDe(f), k = q.label; const o = c.get(k) || { ...q, n: 0 }; o.n++; c.set(k, o); }
+    const l = [...c.values()].sort((a, b) => b.n - a.n);
+    return l.length ? { ...l[0], todas: l, total: fechas.length } : null;
+  }
+  const qSel = () => { const [y, m] = $('mes').value.split('-').map(Number); return { y, m, q: Q, label: `Q${Q} ${MESES_Q[m - 1]} ${y}` }; };
+  function avisoQuincena() {
+    if (!QDAT) { $('fueraQ').hidden = true; return; }
+    const sel = qSel(), otras = QDAT.todas.filter(o => o.label !== QDAT.label);
+    const msgs = [];
+    if (sel.label !== QDAT.label) msgs.push(`Seleccionaste ${sel.label}, pero los datos son de ${QDAT.label}. Las cuotas quedarían en otra quincena.`);
+    if (otras.length) msgs.push(`Se tomó ${QDAT.label} (${fmtN(QDAT.n)} de ${fmtN(QDAT.total)} registros). Hay registros de otra quincena: ` + otras.map(o => `${o.label} (${fmtN(o.n)})`).join(', ') + '. Revísalos.');
+    $('fueraQ').hidden = !msgs.length; $('fueraQ').textContent = msgs.join(' ');
+  }
   function setQ(q) { Q = q; $('q1').setAttribute('aria-pressed', String(q === 1)); $('q2').setAttribute('aria-pressed', String(q === 2)); pintarPeriodo(); }
-  $('q1').onclick = () => setQ(1); $('q2').onclick = () => setQ(2); $('mes').addEventListener('change', pintarPeriodo);
+  $('q1').onclick = () => { setQ(1); avisoQuincena(); }; $('q2').onclick = () => { setQ(2); avisoQuincena(); }; $('mes').addEventListener('change', () => { pintarPeriodo(); avisoQuincena(); });
+  if ($('bQDatos')) $('bQDatos').onclick = () => { if (QDAT) { $('mes').value = `${QDAT.y}-${p2(QDAT.m)}`; setQ(QDAT.q); avisoQuincena(); } };
 
   $('extraIn').addEventListener('change', async e => {
     EXTRA = [];
@@ -2321,6 +2333,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     const enLista = new Set(personas().map(p => p.cc));
     for (const [cc, o] of OVR) if (enLista.has(cc)) for (const q of cuotas) { const v = o[q.key]; if (v == null) continue; if (!(v > 0) || (q.unidad === 'INTEGER' && !Number.isInteger(v))) malasP.push(`${cc} (${q.label})`); }
     if (malasP.length) { e.textContent = 'Revisa las cuotas individuales: deben ser mayores que cero, y enteras cuando la unidad es INTEGER: ' + malasP.slice(0, 8).join(', ') + (malasP.length > 8 ? '…' : '') + '.'; e.hidden = false; return; }
+    if (QDAT && qSel().label !== QDAT.label && !(typeof confirm === 'function' && confirm(`Los datos son de ${QDAT.label} y seleccionaste ${qSel().label}. ¿Descargar el PLQU en ${qSel().label} de todas formas?`))) { e.textContent = `PLQU no descargado: los datos son de ${QDAT.label}. Usa "Volver a la quincena de los datos".`; e.hidden = false; return; }
     e.hidden = true;
     try { localStorage.setItem('normalizador-metas-' + metaKey(), JSON.stringify(Object.fromEntries(cuotas.map(q => [q.key, q.valor])))); } catch (err) {}
     const p = periodo();
