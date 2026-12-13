@@ -67,6 +67,17 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
 .labores button[data-l="descuentos"] { --c: #B4384A; }
 @media (min-width: 900px) { .labores { grid-template-columns: repeat(4, 1fr); } .labores button.agr:first-of-type, .labores button[data-l="otros"] { grid-column: 1; } }
 .labores button.agr { padding-top: 10px; padding-bottom: 10px; } .labores button.agr .ico-w { width: 36px; height: 36px; } .labores button.agr b { font-size: .98rem; }
+.labores button.agr { display: none !important; }
+@media (min-width: 900px) { .labores { grid-template-columns: repeat(4, 1fr); } }
+.subl { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 16px; padding: 6px; background: #fff; border: 1px solid #dfe7e3; border-radius: 12px; }
+.subl button { flex: 1 1 180px; text-align: left; border: 1px solid transparent; background: transparent; border-radius: 9px; padding: 7px 12px; cursor: pointer; font: inherit; color: #33443d; }
+.subl button b { display: block; font-size: .93rem; }
+.subl button span { font-size: .74rem; color: #6b7b74; }
+.subl button:hover { background: #f3f7f5; }
+.subl button[aria-pressed="true"] { background: #eef6f2; border-color: #b9d6c8; color: #0f3b2e; }
+.subl .cnt { display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 6px; border-radius: 9px; background: #0f3b2e; color: #fff; font-size: .7rem; text-align: center; }
+input.fijo-labor { background: #f1f5f9 !important; color: #334155; }
+tr.sin-labor td { background: #fffbeb; }
 #pCosecha { display: none; }
 body.modo-cosecha #pCosecha { display: block; }
 body.modo-cosecha #pCarga, body.modo-cosecha #pResumen, body.modo-cosecha #pSap, body.modo-cosecha #pMetas, body.modo-cosecha #pObs { display: none !important; }
@@ -202,7 +213,7 @@ footer.pie img { height: 34px; opacity: .9; }
       <div class="tag" id="tag">SAP IM · TCO6</div>
       <h1>TRADUCTOR DE <em>LABORES DE CAMPO</em> A <span class="sapim" role="img" aria-label="SAP IM"><img src="data:image/webp;base64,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" alt=""><b>IM</b></span></h1>
       <p>Elige la labor, sube el cargue en Excel y obtén el normalizado, los TXSTA/TXTA y el PLQU de metas, listos para montar en SAP.</p>
-      <div class="pills"><span>Aplicadores</span><span>Cosecha · cuotas</span><span>Mantenimiento</span><span>Sanidad</span><span>Otros destajos</span><span>Arrendamiento</span><span>Descuentos</span></div>
+      <div class="pills"><span>Aplicadores</span><span>Cosecha · cuotas</span><span>Mantenimiento</span><span>Sanidad</span><span>En cada labor: otros destajos, arrendamiento y descuentos</span></div>
     </div>
   </header>
 
@@ -214,6 +225,12 @@ footer.pie img { height: 34px; opacity: .9; }
     <button type="button" class="agr" data-l="otros" aria-pressed="false"><span class="ico-w"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M7 9.5v5M17 9.5v5"/></svg></span><b>Otros destajos</b><span class="s">ET_OTROS_DESTAJOS · sin cuotas</span></button>
     <button type="button" class="agr" data-l="arrendamiento" aria-pressed="false"><span class="ico-w"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15l6-6 3 3 6-6"/><path d="M15 6h4v4"/><circle cx="6" cy="19" r="2"/><circle cx="17" cy="19" r="2"/><path d="M8 19h7"/></svg></span><b>Arrendamiento</b><span class="s">ET_TCO_ARRENDAMIENTO · MS por días</span></button>
     <button type="button" class="agr" data-l="descuentos" aria-pressed="false"><span class="ico-w"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 15h6"/></svg></span><b>Descuentos</b><span class="s">ET_TCO_DESCUENTOS · cuotas diferidas</span></button>
+  </nav>
+  <nav class="subl" id="subl" aria-label="Dentro de la labor">
+    <button type="button" data-s="principal" aria-pressed="true"><b id="sublPrin">Transacciones y metas</b><span id="sublPrinS">TXSTA, TXTA y PLQU de la labor</span></button>
+    <button type="button" data-s="otros" aria-pressed="false"><b>Otros destajos<span class="cnt" id="cntOtros" hidden></span></b><span>ET_OTROS_DESTAJOS · suma sus cuotas</span></button>
+    <button type="button" data-s="arrendamiento" aria-pressed="false"><b>Arrendamiento<span class="cnt" id="cntArr" hidden></span></b><span>ET_TCO_ARRENDAMIENTO · días</span></button>
+    <button type="button" data-s="descuentos" aria-pressed="false"><b>Descuentos<span class="cnt" id="cntDsc" hidden></span></b><span>ET_TCO_DESCUENTOS · cuotas diferidas</span></button>
   </nav>
   <section class="panel" id="pCosecha" aria-labelledby="h-cos">
     <h2 id="h-cos"><span class="n">1</span>Cosecha · cuotas de la quincena (PLQU)</h2>
@@ -1635,18 +1652,29 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
   const $ = id => document.getElementById(id);
   const fmtN = (n, d = 0) => Number(n).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d });
   const ESTADOS = {}; let ASIS = null, HPPF = null, VCERO = [], OVR = new Map(), EDIT = new Set(), NOMBRES = new Map(), RES = null, EXP = null, STAMP = '', BASE = '', ZONAS = null, EXTRA = [], Q = 1, LABOR = 'aplicadores', ARCHIVO = null;
+  /* Labor (contexto) y pestaña dentro de ella: Otros destajos, Arrendamiento y Descuentos van dentro de cada labor */
+  const CTXS = ['aplicadores', 'cosecha', 'mantenimiento', 'sanidad'];
+  const CTX_NOM = { aplicadores: 'APLICADORES', cosecha: 'COSECHA', mantenimiento: 'MANTENIMIENTO', sanidad: 'SANIDAD' };
+  const CTX_TIT = { aplicadores: 'Aplicadores', cosecha: 'Cosecha', mantenimiento: 'Mantenimiento', sanidad: 'Sanidad' };
+  let CTX = 'aplicadores', SUB = 'principal';
+  // Labor del registro -> pestaña de labor (null si no es ninguna de las 4)
+  const laborCtx = t => { const u = sinTildes(t); if (!u) return null; if (u.includes('APLICADOR')) return 'aplicadores'; if (u.includes('MANTENIMIENTO')) return 'mantenimiento'; if (u.includes('SANIDAD')) return 'sanidad'; if (u.includes('COSECHA')) return 'cosecha'; return null; };
+  const clave = () => ESTRUCTURAS.includes(LABOR) ? CTX + '|' + LABOR : LABOR;
   /* Registros de otros destajos creados desde la web (se guardan en este equipo) */
   const MAN_KEYS = ['fecha', 'cc', 'nombre', 'labor', 'cod', 'valor', 'desc', 'conc', 'unidad', 'clave'];
   const MAN_HDR = ['FECHA', 'CC', 'NOMBRE', 'LABOR', 'COD NOVEDAD', 'VALOR', 'DESCRIPCIÓN', 'CONCEPTO', 'UNIDAD', 'CLAVE TARIFA'];
   let MANUAL = []; try { MANUAL = JSON.parse(localStorage.getItem('normalizador-otros-manual') || '[]') || []; } catch (e) { MANUAL = []; }
   let ASISDPN = [], ASISDPN_HOJAS = null, ASISDPN_NOMBRE = '', ASISDPN_OBS = [];
   const ESTRUCTURAS = ['otros', 'arrendamiento', 'descuentos'];
-  const estDe = m => m.est || 'otros', manDe = e => MANUAL.filter(m => estDe(m) === e);
-  const manualActivo = () => LABOR === 'otros' ? (manDe('otros').length > 0 || ASISDPN.length > 0) : ESTRUCTURAS.includes(LABOR) && manDe(LABOR).length > 0;
+  const estDe = m => m.est || 'otros', manDe = e => MANUAL.filter(m => estDe(m) === e && laborCtx(m.labor) === CTX);
+  // Registros web viejos con una labor que no es de las 4: se muestran para asignarlos, pero no se procesan
+  const manSin = e => MANUAL.filter(m => estDe(m) === e && laborCtx(m.labor) == null);
+  const asisCtx = () => ASISDPN.filter(m => (laborCtx(m.labor) || CTX) === CTX);
+  const manualActivo = () => LABOR === 'otros' ? (manDe('otros').length > 0 || asisCtx().length > 0) : ESTRUCTURAS.includes(LABOR) && manDe(LABOR).length > 0;
   // Columnas con que entran los registros web de cada estructura al normalizador
   const manCfg = () => LABOR === 'arrendamiento' ? { keys: ['fecha', 'cc', 'nombre', 'labor', 'cod', 'valor', 'desc'], hdr: ['FECHA', 'CC', 'NOMBRE', 'LABOR', 'COD ARRENDAMIENTO', 'DÍAS', 'DESCRIPCIÓN'], campos: CAMPOS_ARR, lista: manDe('arrendamiento') }
     : LABOR === 'descuentos' ? { keys: ['fecha', 'cc', 'nombre', 'labor', 'cod', 'valor', 'cuotas', 'desc', 'clave'], hdr: ['FECHA', 'CC', 'NOMBRE', 'LABOR', 'COD ARTÍCULO', 'VALOR TOTAL', 'CUOTAS', 'DESCRIPCIÓN', 'CREADO'], campos: CAMPOS_DSC, lista: manDe('descuentos') }
-    : { keys: MAN_KEYS, hdr: MAN_HDR, campos: CAMPOS_OTROS, lista: manDe('otros').concat(ASISDPN) };
+    : { keys: MAN_KEYS, hdr: MAN_HDR, campos: CAMPOS_OTROS, lista: manDe('otros').concat(asisCtx()) };
 
   /* ---------- Configuración por labor ---------- */
   const LABORES = {
@@ -1844,12 +1872,16 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
   /* ---------- Selección de labor ---------- */
   function pintarLabor() {
     const cfg = L();
-    document.querySelectorAll('#labores button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === LABOR)));
-    $('tag').textContent = 'SAP IM · TCO6 · ' + cfg.tag;
+    document.querySelectorAll('#labores button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l === CTX)));
+    document.body.classList.toggle('modo-cosecha', CTX === 'cosecha' && SUB === 'principal');
+    pintarSubl();
+    try { localStorage.setItem('normalizador-ctx', CTX); localStorage.setItem('normalizador-sub', SUB); } catch (e) {}
+    if (CTX === 'cosecha' && SUB === 'principal') { $('tag').textContent = 'SAP IM · TCO6 · Cosecha · PLQU de cuotas (COP)'; return; }
+    $('tag').textContent = 'SAP IM · TCO6 · ' + (SUB === 'principal' ? cfg.tag : CTX_TIT[CTX] + ' · ' + cfg.tag);
     $('dropHint').textContent = cfg.hint;
     $('bPlantilla').textContent = '⬇ Descargar plantilla de ' + cfg.nombre;
     $('steps').innerHTML = cfg.pasos.map(([b, t]) => `<li><b>${b}</b>${t}</li>`).join('');
-    $('optZonas').hidden = !cfg.zonas; $('optAsis').hidden = !cfg.asistencia; $('optManual').hidden = LABOR !== 'otros'; $('optArr').hidden = LABOR !== 'arrendamiento'; $('optDsc').hidden = LABOR !== 'descuentos'; pintarManual();
+    $('optZonas').hidden = !cfg.zonas; $('optAsis').hidden = !cfg.asistencia; $('optManual').hidden = LABOR !== 'otros'; $('optArr').hidden = LABOR !== 'arrendamiento'; $('optDsc').hidden = LABOR !== 'descuentos'; pintarManual(); gxPintarLista('arrendamiento'); gxPintarLista('descuentos');
     // metas
     const LS = 'normalizador-metas-' + LABOR;
     let saved = null; try { saved = JSON.parse(localStorage.getItem(LS) || (LABOR === 'aplicadores' ? localStorage.getItem('normalizador-aplicadores-metas') : 'null') || 'null'); } catch (e) {}
@@ -1862,8 +1894,9 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
   }
   // Cada labor conserva lo cargado mientras la página esté abierta; solo se reemplaza al subir otro archivo de esa labor
   function guardarEstado() {
-    if (!RES) { delete ESTADOS[LABOR]; return; }
-    ESTADOS[LABOR] = {
+    if (CTX === 'cosecha' && SUB === 'principal') return; // Cosecha tiene su propio panel
+    if (!RES) { delete ESTADOS[clave()]; return; }
+    ESTADOS[clave()] = {
       ARCHIVO, RES, EXP, STAMP, BASE, VCERO, OVR, EDIT, EXTRA, NOMBRES, ASIS, HPPF, asisName: $('asisName').textContent, hppName: $('hppName').textContent,
       extraName: $('extraName').textContent, Q, mes: $('mes').value,
       metas: Object.fromEntries(L().cuotas.map(q => [q.key, $('m_' + q.key).value])),
@@ -1872,7 +1905,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     };
   }
   function restaurarEstado() {
-    const e = ESTADOS[LABOR]; if (!e) return;
+    const e = ESTADOS[clave()]; if (!e) return;
     ({ ARCHIVO, RES, EXP, STAMP, BASE, VCERO, OVR, EDIT, EXTRA, NOMBRES, ASIS, HPPF } = e); $('asisName').textContent = e.asisName; $('hppName').textContent = e.hppName;
     $('fileName').innerHTML = ''; if (ARCHIVO) { const s = document.createElement('span'); s.className = 'file-chip'; s.textContent = ARCHIVO.name; $('fileName').appendChild(s); }
     $('extraName').textContent = e.extraName;
@@ -1880,10 +1913,28 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     pintar(e);
     $('iPlqu').textContent = e.iPlqu;
   }
-  document.querySelectorAll('#labores button').forEach(b => b.onclick = () => {
-    if (b.dataset.l === 'cosecha') return; // Cosecha tiene su propio panel (script de Cosecha)
-    if (b.dataset.l !== LABOR) { guardarEstado(); LABOR = b.dataset.l; pintarLabor(); restaurarEstado(); if (!ESTADOS[LABOR] && manualActivo()) procesar(); }
-  });
+  // Cambia de labor y/o de pestaña dentro de la labor. Cosecha principal usa su propio panel (script de Cosecha).
+  function irA(ctx, sub, forzar = false) {
+    if (!forzar && ctx === CTX && sub === SUB) return;
+    guardarEstado(); CTX = ctx; SUB = sub;
+    if (!(CTX === 'cosecha' && SUB === 'principal')) LABOR = SUB === 'principal' ? CTX : SUB;
+    pintarLabor();
+    if (CTX === 'cosecha' && SUB === 'principal') return;
+    restaurarEstado(); if (!ESTADOS[clave()] && manualActivo()) procesar();
+  }
+  // Los botones generales (ocultos) siguen funcionando para el histórico: abren esa pestaña dentro de la labor actual
+  document.querySelectorAll('#labores button').forEach(b => b.onclick = () => CTXS.includes(b.dataset.l) ? irA(b.dataset.l, SUB) : irA(CTX, b.dataset.l));
+  document.querySelectorAll('#subl button').forEach(b => b.onclick = () => irA(CTX, b.dataset.s));
+  function pintarSubl() {
+    document.querySelectorAll('#subl button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === SUB)));
+    $('sublPrin').textContent = CTX === 'cosecha' ? 'Cuotas de nómina' : 'Transacciones y metas';
+    $('sublPrinS').textContent = CTX === 'cosecha' ? 'PLQU de novedades de cosecha (COP)' : 'TXSTA, TXTA y PLQU de ' + CTX_TIT[CTX];
+    for (const [id, e] of [['cntOtros', 'otros'], ['cntArr', 'arrendamiento'], ['cntDsc', 'descuentos']]) { const n = manDe(e).length; $(id).hidden = !n; $(id).textContent = n; $(id).title = n + ' registro(s) web de ' + CTX_TIT[CTX]; }
+    // La labor de los registros creados aquí es siempre la de la pestaña
+    document.querySelectorAll('#mgBody [data-k="labor"], #arBody [data-k="labor"], #dsBody [data-k="labor"]').forEach(fijarLabor);
+    if ($('adLabor')) { $('adLabor').value = CTX_NOM[CTX]; $('adLabor').readOnly = true; $('adLabor').classList.add('fijo-labor'); }
+  }
+  function fijarLabor(i) { if (!i) return; i.value = CTX_NOM[CTX]; i.readOnly = true; i.tabIndex = -1; i.classList.add('fijo-labor'); i.title = 'Labor de esta pestaña: para otra labor cambia arriba de labor'; }
 
   async function procesar() {
     if (!ARCHIVO && !manualActivo()) {
@@ -1894,6 +1945,21 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     try {
       const MC = manCfg();
       let { hdr, rows } = ARCHIVO ? await leer(ARCHIVO) : { hdr: MC.hdr.slice(), rows: [] };
+      const fuera = [];
+      if (ARCHIVO && ESTRUCTURAS.includes(LABOR)) {
+        // Dentro de la labor: solo las filas de esta labor; las vacías toman la labor de la pestaña; las de otra de las 4 se excluyen
+        hdr = hdr.slice(); let cl = buscarCol(hdr.map(h => h == null ? '' : String(h)), MC.campos.labor);
+        if (cl < 0) { hdr.push('LABOR'); cl = hdr.length - 1; }
+        const otras = new Map();
+        rows = rows.filter(r => {
+          const v = r[cl] == null ? '' : String(r[cl]).trim(), c = laborCtx(v);
+          if (!v) { r[cl] = CTX_NOM[CTX]; return true; }
+          if (c && c !== CTX) { otras.set(c, (otras.get(c) || 0) + 1); return false; }
+          return true;
+        });
+        for (const [c, n] of otras) fuera.push([null, null, null, null, null, 'LABOR', `${fmtN(n)} fila${n > 1 ? 's' : ''} de ${CTX_NOM[c]} no se incluye${n > 1 ? 'n' : ''} aquí: se monta${n > 1 ? 'n' : ''} desde la labor ${CTX_TIT[c]}`]);
+        if (!rows.length && !manualActivo()) throw new Error(`el archivo no tiene filas de ${CTX_NOM[CTX]} (ni con LABOR vacía). ` + [...otras].map(([c, n]) => `${fmtN(n)} de ${CTX_NOM[c]}`).join(', ') + ': cárgalo desde esa labor.');
+      }
       if (manualActivo()) {
         hdr = hdr.slice();
         const ix = MC.keys.map((k, j) => { let c = buscarCol(hdr.map(h => h == null ? '' : String(h)), MC.campos[k]); if (c < 0) { hdr.push(MC.hdr[j]); c = hdr.length - 1; } return c; });
@@ -1902,6 +1968,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
       DESC_STAMP = ARCHIVO ? stampCreacion(new Date(ARCHIVO.lastModified || Date.now())) : '';
       RES = L().normalizar(hdr, rows); OVR = new Map(); EDIT = new Set();
       if (LABOR === 'otros' && ASISDPN_OBS.length) RES.obs = ASISDPN_OBS.map(o => [null, o[1], o[2], o[3], null, 'ASISTENCIA DPN', `${o[6]} (${ASISDPN_NOMBRE}, fila ${o[0]})`]).concat(RES.obs);
+      if (fuera.length) RES.obs = fuera.concat(RES.obs);
       if (!RES.rows.length) throw new Error('El archivo no tiene filas con datos.');
       STAMP = stamp();
       EXP = L().exportar(RES);
@@ -2140,15 +2207,23 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
   /* ---------- Detalle de cuotas por persona ---------- */
   const fmtMeta = (v, q) => q.unidad === 'INTEGER' ? String(v) : fmtN(v, Number.isInteger(v) ? 0 : 2);
   function generales() { return Object.fromEntries(L().cuotas.map(q => [q.key, parseFloat($('m_' + q.key).value)])); }
+  // Personas con otros destajos de esta labor (archivo procesado en la pestaña Otros destajos + registros web)
+  function otrosPersonas() {
+    const m = new Map(), st = ESTADOS[CTX + '|otros'];
+    if (st && st.RES) for (const r of st.RES.recs) if (!m.has(r.cc)) m.set(r.cc, r.nombre || '');
+    for (const x of manDe('otros').concat(asisCtx())) { const cc = Number(x.cc); if (cc && !m.has(cc)) m.set(cc, x.nombre || ''); }
+    return m;
+  }
   function personas() {
-    const cfg = L(), m = new Map();
+    const cfg = L(), m = new Map(), solo = new Set();
     for (const r of RES.rows) { const cc = cfg.ccDe(RES, r); if (cc != null && !m.has(cc)) m.set(cc, cfg.nombreDe(RES, r)); }
     for (const cc of EXTRA) if (!m.has(cc)) m.set(cc, NOMBRES.get(cc) || '(de otro cargue)');
+    if (SUB === 'principal' && cfg.cuotas.length) for (const [cc, nom] of otrosPersonas()) if (!m.has(cc)) { m.set(cc, nom || '(otros destajos)'); solo.add(cc); }
     return [...m.entries()].filter(([cc]) => !cfg.excluir.includes(cc))
-      .map(([cc, nombre]) => ({ cc, nombre: nombre == null ? '' : String(nombre) }))
+      .map(([cc, nombre]) => ({ cc, nombre: nombre == null ? '' : String(nombre), otros: solo.has(cc) }))
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   }
-  function resumenDet(n) { $('iDet').textContent = `${fmtN(n)} personas · ${OVR.size ? fmtN(OVR.size) + ' con cuota diferente a la general' : 'todas con la cuota general'}`; }
+  function resumenDet(n) { const so = RES && SUB === 'principal' ? personas().filter(p => p.otros).length : 0; $('iDet').textContent = `${fmtN(n)} personas${so ? ` (${fmtN(so)} solo con otros destajos)` : ''} · ${OVR.size ? fmtN(OVR.size) + ' con cuota diferente a la general' : 'todas con la cuota general'}`; }
   function pintarDetalle() {
     const cfg = L(), G = generales(), lista = personas();
     const ccs = new Set(lista.map(p => p.cc));
@@ -2167,7 +2242,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
       }).join('');
       const acc = `<button type="button" class="btn ${ed ? '' : 'ghost '}sm" data-acc="${ed ? 'listo' : 'editar'}" data-cc="${p.cc}">${ed ? 'Listo' : 'Editar'}</button>`
         + (OVR.has(p.cc) ? ` <button type="button" class="btn ghost sm" data-acc="reset" data-cc="${p.cc}">Restablecer</button>` : '');
-      return `<tr class="${OVR.has(p.cc) ? 'fila-dif' : ''}"><td class="mono">${p.cc}</td><td>${esc(p.nombre)}</td>${celdas}<td class="acc">${acc}</td></tr>`;
+      return `<tr class="${OVR.has(p.cc) ? 'fila-dif' : ''}"><td class="mono">${p.cc}</td><td>${esc(p.nombre)}${p.otros ? ' <small class="hint">· solo otros destajos</small>' : ''}</td>${celdas}<td class="acc">${acc}</td></tr>`;
     }).join('') || `<tr><td colspan="${cfg.cuotas.length + 3}" class="hint">Sin personas para mostrar.</td></tr>`;
   }
   $('bDetalle').onclick = () => {
@@ -2208,7 +2283,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     e.hidden = true;
     try { localStorage.setItem('normalizador-metas-' + LABOR, JSON.stringify(Object.fromEntries(cuotas.map(q => [q.key, q.valor])))); } catch (err) {}
     const p = periodo();
-    const ccs = RES.rows.map(r => cfg.ccDe(RES, r)).filter(v => v != null).concat(EXTRA);
+    const otrosCc = [...otrosPersonas().keys()], ccs = RES.rows.map(r => cfg.ccDe(RES, r)).filter(v => v != null).concat(EXTRA, otrosCc);
     const out = generarPLQUCuotas(ccs, f(p.ini, 'mdy'), f(p.fin, 'mdy'), cuotas, cfg.excluir, OVR);
     $('iPlqu').textContent = `${out.posiciones} posiciones · ${out.lineas} líneas${OVR.size ? ' · ' + OVR.size + ' con cuota individual' : ''}`;
     const nPlqu = nombreSAP('PLQU', stamp());
@@ -2313,7 +2388,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     g('tipo').value = d.tipo ? tipoDeTexto(d.tipo) : 'DPN';
     if (d.crit && MG_CRIT[String(d.crit).toUpperCase().trim()]) g('crit').value = String(d.crit).toUpperCase().trim();
     else if (d.tipo && MG_CRIT[String(d.tipo).toUpperCase().trim()]) g('crit').value = String(d.tipo).toUpperCase().trim();
-    $('mgBody').appendChild(tr); mgPintarFila(tr); return tr;
+    $('mgBody').appendChild(tr); fijarLabor(g('labor')); mgPintarFila(tr); return tr;
   }
   function mgPintarFila(tr) {
     const g = k => tr.querySelector(`[data-k="${k}"]`), tipo = g('tipo').value, t = MAN_TIPOS[tipo];
@@ -2367,12 +2442,13 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
   };
   mgFila();
   function pintarManual() {
-    const MO = manDe('otros');
+    const MO = manDe('otros'), MS = manSin('otros');
     const n = u => MO.filter(m => (m.unidad || 'COP') === u).reduce((a, m) => a + (Number(m.valor) || 0), 0);
     const partes = [['COP', 'pesos', 0], ['HORAS', 'horas', 2], ['DIAS', 'días', 0], ['HECTAREAS', 'HA', 2]].filter(([u]) => MO.some(m => (m.unidad || 'COP') === u)).map(([u, t, d]) => `${fmtN(n(u), d)} ${t}`);
     $('manInfo').textContent = MO.length ? `${fmtN(MO.length)} registro${MO.length > 1 ? 's creados' : ' creado'} en la web · ${partes.join(' · ')}` : 'Aún no hay registros creados en la web.';
-    $('manTbl').hidden = !MO.length; $('bManClear').hidden = !MO.length;
-    $('manBody').innerHTML = MO.map(m => `<tr><td>${esc(m.fecha ? dmy(toSerial(m.fecha)) : '')}</td><td>${esc(m.cc)}</td><td>${esc(m.nombre)}</td><td>${esc(m.labor)}</td><td>${esc(m.cod)}</td><td class="num">${fmtN(m.valor, 2)}</td><td>${esc(m.unidad || 'COP')}</td><td>${esc(m.clave || '')}</td><td>${esc(m.desc)}</td><td>${esc(m.conc)}</td><td style="white-space:nowrap"><button type="button" data-e="${m.id}" title="Editar registro" aria-label="Editar registro">✎</button> <button type="button" data-i="${m.id}" title="Eliminar registro" aria-label="Eliminar registro">✕</button></td></tr>`).join('');
+    if (MS.length) $('manInfo').textContent += ` · ${fmtN(MS.length)} sin labor de las 4 (en amarillo): edítalos para dejarlos en ${CTX_TIT[CTX]}`;
+    $('manTbl').hidden = !MO.length && !MS.length; $('bManClear').hidden = !MO.length;
+    $('manBody').innerHTML = MO.concat(MS).map(m => `<tr${laborCtx(m.labor) ? '' : ' class="sin-labor"'}><td>${esc(m.fecha ? dmy(toSerial(m.fecha)) : '')}</td><td>${esc(m.cc)}</td><td>${esc(m.nombre)}</td><td>${esc(m.labor)}</td><td>${esc(m.cod)}</td><td class="num">${fmtN(m.valor, 2)}</td><td>${esc(m.unidad || 'COP')}</td><td>${esc(m.clave || '')}</td><td>${esc(m.desc)}</td><td>${esc(m.conc)}</td><td style="white-space:nowrap"><button type="button" data-e="${m.id}" title="Editar registro" aria-label="Editar registro">✎</button> <button type="button" data-i="${m.id}" title="Eliminar registro" aria-label="Eliminar registro">✕</button></td></tr>`).join('');
   }
   $('bManAdd').onclick = () => {
     const filas = [...$('mgBody').rows], nuevos = [], malas = [];
@@ -2402,7 +2478,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     const rep = nuevos.filter(({ m }) => llaves.has([m.cc, m.fecha, m.cod, m.clave].join('|'))).length;
     if (rep && typeof confirm === 'function' && !confirm(`${rep} de las ${nuevos.length} líneas ya existen (misma cédula, fecha y código). ¿Agregarlas de todas formas?`)) return;
     for (const { m } of nuevos) { const i = MANUAL.findIndex(x => x.id === m.id); if (i >= 0) MANUAL[i] = m; else MANUAL.push(m); }
-    guardarManual(); pintarManual();
+    guardarManual(); pintarManual(); pintarSubl();
     nuevos.forEach(x => x.tr.remove()); if (!$('mgBody').rows.length) mgFila();
     toast(`${fmtN(nuevos.length)} registro${nuevos.length > 1 ? 's agregados' : ' agregado'}.`);
     procesar();
@@ -2423,8 +2499,8 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
   });
   $('bManClear').onclick = () => {
     const n = manDe('otros').length;
-    if (!n || (typeof confirm === 'function' && !confirm(`¿Borrar los ${n} registros de otros destajos creados en la web?`))) return;
-    MANUAL = MANUAL.filter(m => estDe(m) !== 'otros'); guardarManual(); pintarManual(); procesar();
+    if (!n || (typeof confirm === 'function' && !confirm(`¿Borrar los ${n} registros de otros destajos de ${CTX_TIT[CTX]} creados en la web?`))) return;
+    const fuera = new Set(manDe('otros').map(m => m.id)); MANUAL = MANUAL.filter(m => !fuera.has(m.id)); guardarManual(); pintarManual(); pintarSubl(); procesar();
   };
 
 
@@ -2488,7 +2564,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     const g = k => tr.querySelector(`[data-k="${k}"]`);
     for (const [k, v] of Object.entries(d)) { const el = g(k); if (!el || v == null || v === '') continue; el.value = k === 'fecha' ? fechaISO(v) : v; }
     tr.querySelectorAll('[data-k="cc"],[data-k="nombre"]').forEach(i => i.setAttribute('autocomplete', 'off'));
-    $(G.body).appendChild(tr); G.pintar(tr, g); return tr;
+    $(G.body).appendChild(tr); fijarLabor(g('labor')); G.pintar(tr, g); return tr;
   }
   // Plan de cuotas de un descuento: quincena, fecha de compensación, cuota y saldo que queda
   function planCuotas(m) {
@@ -2496,10 +2572,10 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     return vals.map((v, j) => { const antes = saldo; saldo = xlRound(saldo - v, 2); const f = { n: j + 1, q: qLabel(q), comp: qInicio(q), antes, v, saldo }; q = qSig(q); return f; });
   }
   function gxPintarLista(est) {
-    const G = GRIDS[est], l = manDe(est);
-    $(G.info).textContent = l.length ? G.resumen(l) : 'Aún no hay registros creados en la web.';
-    $(G.tabla).hidden = !l.length; $(G.clear).hidden = !l.length;
-    $(G.lista).innerHTML = l.map(m => `<tr>${G.filaLista(m)}<td style="white-space:nowrap"><button type="button" data-e="${m.id}" title="Editar registro" aria-label="Editar registro">✎</button> <button type="button" data-i="${m.id}" title="Eliminar registro" aria-label="Eliminar registro">✕</button></td></tr>`).join('');
+    const G = GRIDS[est], l = manDe(est), sl = manSin(est);
+    $(G.info).textContent = (l.length ? G.resumen(l) : 'Aún no hay registros de ' + CTX_TIT[CTX] + ' creados en la web.') + (sl.length ? ` · ${fmtN(sl.length)} sin labor de las 4 (en amarillo): edítalos para dejarlos en ${CTX_TIT[CTX]}` : '');
+    $(G.tabla).hidden = !l.length && !sl.length; $(G.clear).hidden = !l.length;
+    $(G.lista).innerHTML = l.concat(sl).map(m => `<tr${laborCtx(m.labor) ? '' : ' class="sin-labor"'}>${G.filaLista(m)}<td style="white-space:nowrap"><button type="button" data-e="${m.id}" title="Editar registro" aria-label="Editar registro">✎</button> <button type="button" data-i="${m.id}" title="Eliminar registro" aria-label="Eliminar registro">✕</button></td></tr>`).join('');
   }
   function gxEditar(est, m) {
     const G = GRIDS[est], body = $(G.body);
@@ -2526,7 +2602,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     const rep = nuevos.filter(({ m }) => ya.has(G.firma(m))).length;
     if (rep && typeof confirm === 'function' && !confirm(`${rep} de las ${nuevos.length} líneas ya existen (${G.repetido}). ¿Agregarlas de todas formas?`)) return;
     for (const { m } of nuevos) { const i = MANUAL.findIndex(x => x.id === m.id); if (i >= 0) MANUAL[i] = m; else MANUAL.push(m); }
-    guardarManual(); gxPintarLista(est);
+    guardarManual(); gxPintarLista(est); pintarSubl();
     nuevos.forEach(x => x.tr.remove()); if (!$(G.body).rows.length) gxFila(est);
     toast(`${fmtN(nuevos.length)} registro${nuevos.length > 1 ? 's agregados' : ' agregado'}.`);
     procesar();
@@ -2563,7 +2639,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
       const b = e.target.closest('button[data-i]'); if (!b) return;
       MANUAL = MANUAL.filter(x => x.id !== b.dataset.i); guardarManual(); gxPintarLista(est); procesar();
     });
-    $(G.clear).onclick = () => { const n = manDe(est).length; if (!n || (typeof confirm === 'function' && !confirm(`¿Borrar los ${n} registros de ${LABORES[est].nombre} creados en la web?`))) return; MANUAL = MANUAL.filter(m => estDe(m) !== est); guardarManual(); gxPintarLista(est); procesar(); };
+    $(G.clear).onclick = () => { const n = manDe(est).length; if (!n || (typeof confirm === 'function' && !confirm(`¿Borrar los ${n} registros de ${LABORES[est].nombre} de ${CTX_TIT[CTX]} creados en la web?`))) return; const fuera = new Set(manDe(est).map(m => m.id)); MANUAL = MANUAL.filter(m => !fuera.has(m.id)); guardarManual(); gxPintarLista(est); pintarSubl(); procesar(); };
     gxFila(est); gxPintarLista(est);
   }
   $('bArLinea').onclick = () => gxFila('arrendamiento').querySelector('[data-k="fecha"]').focus?.();
@@ -2634,16 +2710,23 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
   $('adLabor').addEventListener('change', () => { if (ASISDPN_HOJAS) { recalcAsisDPN(); procesar(); } });
   $('bAdClear').onclick = () => { ASISDPN_HOJAS = null; ASISDPN_NOMBRE = ''; recalcAsisDPN(); procesar(); };
 
-  try { const l = localStorage.getItem('normalizador-labor'); if (l && LABORES[l]) LABOR = l; } catch (e) {}
+  try {
+    const c = localStorage.getItem('normalizador-ctx'), s = localStorage.getItem('normalizador-sub'), l = localStorage.getItem('normalizador-labor');
+    if (CTXS.includes(c)) CTX = c; else if (CTXS.includes(l)) CTX = l;
+    if (['principal', ...ESTRUCTURAS].includes(s)) SUB = s; else if (ESTRUCTURAS.includes(l)) SUB = l;
+  } catch (e) {}
+  if (!(CTX === 'cosecha' && SUB === 'principal')) LABOR = SUB === 'principal' ? CTX : SUB;
   pintarLabor();
-  if (manualActivo()) procesar();
+  if (!(CTX === 'cosecha' && SUB === 'principal') && manualActivo()) procesar();
   getDl();
   window.Normalizador = {
     getManual: () => MANUAL.slice(),
-    setManual(arr) { MANUAL = arr.slice(); guardarManual('nube'); pintarManual(); gxPintarLista('arrendamiento'); gxPintarLista('descuentos'); if (ESTRUCTURAS.includes(LABOR)) procesar(); },
-    editar(m) { const e = estDe(m), b = document.querySelector(`#labores button[data-l="${e}"]`); if (LABOR !== e && b) b.click(); if (e === 'otros') editarManual(m); else gxEditar(e, m); },
+    setManual(arr) { MANUAL = arr.slice(); guardarManual('nube'); pintarManual(); gxPintarLista('arrendamiento'); gxPintarLista('descuentos'); pintarSubl(); if (ESTRUCTURAS.includes(LABOR) && !(CTX === 'cosecha' && SUB === 'principal')) procesar(); },
+    editar(m) { const e = estDe(m); irA(laborCtx(m.labor) || CTX, e); if (e === 'otros') editarManual(m); else gxEditar(e, m); },
+    irA: (ctx, sub) => irA(ctx, sub),
+    sub: () => SUB, ctx: () => CTX,
     setArticulos(obj) { Object.assign(ARTICULOS, obj); refrescarArticulos(); },
-    cargarArchivo(file, labor) { const b = document.querySelector(`#labores button[data-l="${labor}"]`); if (b && LABOR !== labor) b.click(); usar(file); $('pCarga').scrollIntoView({ behavior: 'smooth' }); },
+    cargarArchivo(file, labor) { if (CTXS.includes(labor)) irA(labor, 'principal'); else if (ESTRUCTURAS.includes(labor)) irA(CTX, labor); usar(file); $('pCarga').scrollIntoView({ behavior: 'smooth' }); },
     labor: () => LABOR,
   };
   document.dispatchEvent(new Event('normalizador-listo'));
@@ -2753,14 +2836,7 @@ function plquCosecha(personas, ini, fin) {
 
   /* Modo Cosecha: oculta el flujo de las otras labores sin tocar su estado */
   const btn = document.querySelector('#labores button[data-l="cosecha"]');
-  document.querySelectorAll('#labores button').forEach(b => b.addEventListener('click', () => {
-    const on = b.dataset.l === 'cosecha';
-    document.body.classList.toggle('modo-cosecha', on);
-    if (on) {
-      document.querySelectorAll('#labores button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-      $('tag').textContent = 'SAP IM · TCO6 · Cosecha · PLQU de cuotas (COP)';
-    } else btn.setAttribute('aria-pressed', 'false');
-  }));
+  // El modo Cosecha (body.modo-cosecha) lo pone la navegación de labores: Cosecha + pestaña principal
 
   /* Período: Q1 = 21 del mes anterior → 06; Q2 = 06 → 21 (igual que el resto de labores) */
   function periodoC() {
@@ -2799,7 +2875,7 @@ function plquCosecha(personas, ini, fin) {
   drop.addEventListener('drop', e => { const file = e.dataTransfer.files[0]; if (file) usarC(file); });
   $('cFile').addEventListener('change', e => { if (e.target.files[0]) usarC(e.target.files[0]); e.target.value = ''; });
 
-  window.NormalizadorCosecha = { cargarArchivo: f => { document.querySelector('#labores button[data-l="cosecha"]')?.click(); usarC(f); } };
+  window.NormalizadorCosecha = { cargarArchivo: f => { window.Normalizador?.irA?.('cosecha', 'principal'); usarC(f); } };
   async function usarC(file) {
     $('cErr').hidden = true;
     try {
