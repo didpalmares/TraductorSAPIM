@@ -28,14 +28,14 @@ Web para normalizar los cargues de Aplicadores, Mantenimiento, Sanidad, Otros de
    insert into public.colaboradores (email, nombre) values ('tu-correo@empresa.com', 'Tu nombre');
    ```
 4. **Authentication → Sign In / Providers → Email**: deja activo *Email*, **desactiva "Allow new users to sign up"** (nadie se registra solo).
-5. **Authentication → URL Configuration**: en *Site URL* pon la dirección de GitHub Pages (paso 2), por ejemplo `https://TU-USUARIO.github.io/normalizador-palmas/`, y agrégala también en *Redirect URLs*.
+5. **Authentication → URL Configuration**: en *Site URL* pon la dirección de GitHub Pages (paso 2), por ejemplo `https://TU-USUARIO.github.io/TraductorSAPIM/`, y agrégala también en *Redirect URLs*.
 6. **Project Settings → API Keys**: copia la **Project URL** y la llave **publishable** (sb_publishable_…) y pégalas en `config.js`. Nunca uses una llave secreta (`sb_secret_…` o `service_role`).
 
 ### 2. GitHub (publicación)
-1. En github.com crea un repositorio **público** vacío llamado `normalizador-palmas` (sin README).
+1. En github.com crea un repositorio **público** vacío llamado `TraductorSAPIM` (sin README).
 2. Sube esta carpeta (ver "Subir cambios").
 3. En el repositorio: **Settings → Pages → Source: GitHub Actions**.
-4. En la pestaña **Actions** verás "Publicar en GitHub Pages". Cuando termine, la web queda en `https://TU-USUARIO.github.io/normalizador-palmas/`.
+4. En la pestaña **Actions** verás "Publicar en GitHub Pages". Cuando termine, la web queda en `https://TU-USUARIO.github.io/TraductorSAPIM/`.
 
 ### 3. Dar acceso a un colaborador
 1. Supabase → **Table Editor → colaboradores → Insert row**: correo, cédula, nombre, cargo y rol (SUPER ADMINISTRADOR, ADMINISTRADOR, INGENIERIA DE DATOS o ANALISTAS DE DATOS).
