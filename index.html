@@ -1695,6 +1695,11 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
   // Labor del registro -> pestaña de labor (null si no es ninguna de las 4)
   const laborCtx = t => { const u = sinTildes(t); if (!u) return null; if (u.includes('APLICADOR')) return 'aplicadores'; if (u.includes('MANTENIMIENTO')) return 'mantenimiento'; if (u.includes('SANIDAD')) return 'sanidad'; if (u.includes('COSECHA')) return 'cosecha'; return null; };
   const clave = () => ESTRUCTURAS.includes(LABOR) ? CTX + '|' + LABOR : LABOR;
+  // Metas: en la pestaña Otros destajos se usan las cuotas de la labor (Aplicadores, Mantenimiento, Sanidad) para sus personas
+  const LM = () => (LABOR === 'otros' && CTX !== 'cosecha' && LABORES[CTX]) ? LABORES[CTX] : L();
+  const metaKey = () => (LABOR === 'otros' && CTX !== 'cosecha') ? CTX : LABOR;
+  // Cuotas editadas una a una: compartidas entre la pestaña principal y Otros destajos de la misma labor
+  const OVRS = {}; const ovrCtx = () => OVRS[CTX] || (OVRS[CTX] = new Map());
   /* Registros de otros destajos creados desde la web (se guardan en este equipo) */
   const MAN_KEYS = ['fecha', 'cc', 'nombre', 'labor', 'cod', 'valor', 'desc', 'conc', 'unidad', 'clave'];
   const MAN_HDR = ['FECHA', 'CC', 'NOMBRE', 'LABOR', 'COD NOVEDAD', 'VALOR', 'DESCRIPCIÓN', 'CONCEPTO', 'UNIDAD', 'CLAVE TARIFA'];
@@ -1918,12 +1923,14 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     $('steps').innerHTML = cfg.pasos.map(([b, t]) => `<li><b>${b}</b>${t}</li>`).join('');
     $('optZonas').hidden = !cfg.zonas; $('optAsis').hidden = !cfg.asistencia; $('optManual').hidden = LABOR !== 'otros'; $('optArr').hidden = LABOR !== 'arrendamiento'; $('optDsc').hidden = LABOR !== 'descuentos'; pintarManual(); gxPintarLista('arrendamiento'); gxPintarLista('descuentos');
     // metas
-    const LS = 'normalizador-metas-' + LABOR;
-    let saved = null; try { saved = JSON.parse(localStorage.getItem(LS) || (LABOR === 'aplicadores' ? localStorage.getItem('normalizador-aplicadores-metas') : 'null') || 'null'); } catch (e) {}
-    $('metas').innerHTML = cfg.cuotas.map(q => `<div class="field"><label for="m_${q.key}">${q.label} <span class="hint">· ${q.unidad === 'INTEGER' ? 'entero' : 'decimal'}</span></label><input type="number" id="m_${q.key}" step="${q.unidad === 'INTEGER' ? 1 : 0.01}" min="0" value="${saved && saved[q.key] != null ? saved[q.key] : q.def}"><div class="hint mono">${q.nombre}</div></div>`).join('');
-    $('notaCuotas').textContent = 'Las metas cambian quincena a quincena. La meta mensual en SAP es la suma de Q1 + Q2. ' + (cfg.notaCuotas || '');
+    const cfgM = LM(), LS = 'normalizador-metas-' + metaKey();
+    let saved = null; try { saved = JSON.parse(localStorage.getItem(LS) || (metaKey() === 'aplicadores' ? localStorage.getItem('normalizador-aplicadores-metas') : 'null') || 'null'); } catch (e) {}
+    $('metas').innerHTML = cfgM.cuotas.map(q => `<div class="field"><label for="m_${q.key}">${q.label} <span class="hint">· ${q.unidad === 'INTEGER' ? 'entero' : 'decimal'}</span></label><input type="number" id="m_${q.key}" step="${q.unidad === 'INTEGER' ? 1 : 0.01}" min="0" value="${saved && saved[q.key] != null ? saved[q.key] : q.def}"><div class="hint mono">${q.nombre}</div></div>`).join('');
+    $('notaCuotas').textContent = cfgM !== cfg
+      ? `Cuotas de ${CTX_TIT[CTX]} para las personas de estos otros destajos: cada una toma la cuota general de la labor y se puede editar una a una (las ediciones se comparten con la pestaña Transacciones y metas). La meta mensual en SAP es la suma de Q1 + Q2.`
+      : 'Las metas cambian quincena a quincena. La meta mensual en SAP es la suma de Q1 + Q2. ' + (cfg.notaCuotas || '');
     $('metaErr').hidden = true; $('iPlqu').textContent = '';
-    ARCHIVO = null; RES = null; OVR = new Map(); EDIT = new Set(); EXTRA = []; NOMBRES = new Map(); VCERO = []; ASIS = null; HPPF = null; $('asisName').textContent = ''; $('asisIn').value = ''; $('hppIn').value = ''; $('hppName').textContent = 'Tabla base: ' + HPP_MANT.size + ' lotes'; $('cruceInfo').hidden = true; $('extraName').textContent = ''; $('extraIn').value = ''; $('detQ').value = ''; $('detSolo').checked = false; $('fueraQ').hidden = true; $('detalle').hidden = true; $('bDetalle').textContent = 'Ver detalle por persona'; $('fileName').innerHTML = ''; $('err').hidden = true;
+    ARCHIVO = null; RES = null; OVR = ovrCtx(); EDIT = new Set(); EXTRA = []; NOMBRES = new Map(); VCERO = []; ASIS = null; HPPF = null; $('asisName').textContent = ''; $('asisIn').value = ''; $('hppIn').value = ''; $('hppName').textContent = 'Tabla base: ' + HPP_MANT.size + ' lotes'; $('cruceInfo').hidden = true; $('extraName').textContent = ''; $('extraIn').value = ''; $('detQ').value = ''; $('detSolo').checked = false; $('fueraQ').hidden = true; $('detalle').hidden = true; $('bDetalle').textContent = 'Ver detalle por persona'; $('fileName').innerHTML = ''; $('err').hidden = true;
     ['pResumen', 'pSap', 'pMetas', 'pObs'].forEach(id => $(id).hidden = true);
     try { localStorage.setItem('normalizador-labor', LABOR); } catch (e) {}
   }
@@ -1934,14 +1941,14 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     ESTADOS[clave()] = {
       ARCHIVO, RES, EXP, STAMP, BASE, VCERO, OVR, EDIT, EXTRA, NOMBRES, ASIS, HPPF, asisName: $('asisName').textContent, hppName: $('hppName').textContent,
       extraName: $('extraName').textContent, Q, mes: $('mes').value,
-      metas: Object.fromEntries(L().cuotas.map(q => [q.key, $('m_' + q.key).value])),
+      metas: Object.fromEntries(LM().cuotas.map(q => [q.key, $('m_' + q.key).value])),
       detalle: !$('detalle').hidden, detQ: $('detQ').value, detSolo: $('detSolo').checked,
       filtro, obsQ: $('obsQ').value, iPlqu: $('iPlqu').textContent,
     };
   }
   function restaurarEstado() {
     const e = ESTADOS[clave()]; if (!e) return;
-    ({ ARCHIVO, RES, EXP, STAMP, BASE, VCERO, OVR, EDIT, EXTRA, NOMBRES, ASIS, HPPF } = e); $('asisName').textContent = e.asisName; $('hppName').textContent = e.hppName;
+    ({ ARCHIVO, RES, EXP, STAMP, BASE, VCERO, OVR, EDIT, EXTRA, NOMBRES, ASIS, HPPF } = e); OVR = ovrCtx(); $('asisName').textContent = e.asisName; $('hppName').textContent = e.hppName;
     $('fileName').innerHTML = ''; if (ARCHIVO) { const s = document.createElement('span'); s.className = 'file-chip'; s.textContent = ARCHIVO.name; $('fileName').appendChild(s); }
     $('extraName').textContent = e.extraName;
     for (const [k, v] of Object.entries(e.metas)) $('m_' + k).value = v;
@@ -2001,7 +2008,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
         rows = rows.concat(MC.lista.map(m => { const r = new Array(hdr.length).fill(null); MC.keys.forEach((k, j) => r[ix[j]] = m[k] === '' || m[k] == null ? null : m[k]); return r; }));
       }
       DESC_STAMP = ARCHIVO ? stampCreacion(new Date(ARCHIVO.lastModified || Date.now())) : '';
-      RES = L().normalizar(hdr, rows); OVR = new Map(); EDIT = new Set();
+      RES = L().normalizar(hdr, rows); OVR = ovrCtx(); EDIT = new Set();
       if (LABOR === 'otros' && ASISDPN_OBS.length) RES.obs = ASISDPN_OBS.map(o => [null, o[1], o[2], o[3], null, 'ASISTENCIA DPN', `${o[6]} (${ASISDPN_NOMBRE}, fila ${o[0]})`]).concat(RES.obs);
       if (fuera.length) RES.obs = fuera.concat(RES.obs);
       if (!RES.rows.length) throw new Error('El archivo no tiene filas con datos.');
@@ -2092,7 +2099,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     $('obsHint').textContent = cfg.obsHint;
     pintarObs();
     ['pResumen', 'pSap', 'pMetas', 'pObs'].forEach(id => $(id).hidden = false);
-    if (!cfg.cuotas.length) $('pMetas').hidden = true; // labores sin metas (Otros destajos)
+    if (!LM().cuotas.length) $('pMetas').hidden = true; // sin metas (Arrendamiento, Descuentos, Cosecha)
   }
 
   /* ---------- Observaciones ---------- */
@@ -2241,7 +2248,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
 
   /* ---------- Detalle de cuotas por persona ---------- */
   const fmtMeta = (v, q) => q.unidad === 'INTEGER' ? String(v) : fmtN(v, Number.isInteger(v) ? 0 : 2);
-  function generales() { return Object.fromEntries(L().cuotas.map(q => [q.key, parseFloat($('m_' + q.key).value)])); }
+  function generales() { return Object.fromEntries(LM().cuotas.map(q => [q.key, parseFloat($('m_' + q.key).value)])); }
   // Personas con otros destajos de esta labor (archivo procesado en la pestaña Otros destajos + registros web)
   function otrosPersonas() {
     const m = new Map(), st = ESTADOS[CTX + '|otros'];
@@ -2254,15 +2261,13 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     for (const r of RES.rows) { const cc = cfg.ccDe(RES, r); if (cc != null && !m.has(cc)) m.set(cc, cfg.nombreDe(RES, r)); }
     for (const cc of EXTRA) if (!m.has(cc)) m.set(cc, NOMBRES.get(cc) || '(de otro cargue)');
     if (SUB === 'principal' && cfg.cuotas.length) for (const [cc, nom] of otrosPersonas()) if (!m.has(cc)) { m.set(cc, nom || '(otros destajos)'); solo.add(cc); }
-    return [...m.entries()].filter(([cc]) => !cfg.excluir.includes(cc))
+    return [...m.entries()].filter(([cc]) => !LM().excluir.includes(cc))
       .map(([cc, nombre]) => ({ cc, nombre: nombre == null ? '' : String(nombre), otros: solo.has(cc) }))
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   }
-  function resumenDet(n) { const so = RES && SUB === 'principal' ? personas().filter(p => p.otros).length : 0; $('iDet').textContent = `${fmtN(n)} personas${so ? ` (${fmtN(so)} solo con otros destajos)` : ''} · ${OVR.size ? fmtN(OVR.size) + ' con cuota diferente a la general' : 'todas con la cuota general'}`; }
+  function resumenDet(n) { const vis = new Set(RES ? personas().map(p => p.cc) : []), nOvr = [...OVR.keys()].filter(cc => vis.has(cc)).length; const so = RES && SUB === 'principal' ? personas().filter(p => p.otros).length : 0; $('iDet').textContent = `${fmtN(n)} personas${so ? ` (${fmtN(so)} solo con otros destajos)` : ''} · ${nOvr ? fmtN(nOvr) + ' con cuota diferente a la general' : 'todas con la cuota general'}`; }
   function pintarDetalle() {
-    const cfg = L(), G = generales(), lista = personas();
-    const ccs = new Set(lista.map(p => p.cc));
-    for (const cc of [...OVR.keys()]) if (!ccs.has(cc)) OVR.delete(cc);
+    const cfg = LM(), G = generales(), lista = personas();
     resumenDet(lista.length);
     if ($('detalle').hidden) return;
     $('detHead').innerHTML = `<tr><th>Cédula</th><th>Nombre</th>${cfg.cuotas.map(q => `<th class="num">${esc(q.label)}</th>`).join('')}<th></th></tr>`;
@@ -2306,24 +2311,26 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
   });
 
   $('bPlqu').onclick = () => {
-    const cfg = L(), e = $('metaErr');
+    const cfg = LM(), cfgT = L(), e = $('metaErr');
     const cuotas = cfg.cuotas.map(q => ({ ...q, valor: parseFloat($('m_' + q.key).value) }));
     const malas = cuotas.filter(q => !(q.valor > 0));
     if (malas.length) { e.textContent = 'Escribe todas las metas con valores mayores que cero: ' + malas.map(q => q.label).join(', ') + '.'; e.hidden = false; return; }
     const noEnt = cuotas.filter(q => q.unidad === 'INTEGER' && !Number.isInteger(q.valor));
     if (noEnt.length) { e.textContent = noEnt.map(q => q.label).join(', ') + ': debe ser un número entero (en SAP la unidad es INTEGER).'; e.hidden = false; return; }
     const malasP = [];
-    for (const [cc, o] of OVR) for (const q of cuotas) { const v = o[q.key]; if (v == null) continue; if (!(v > 0) || (q.unidad === 'INTEGER' && !Number.isInteger(v))) malasP.push(`${cc} (${q.label})`); }
+    const enLista = new Set(personas().map(p => p.cc));
+    for (const [cc, o] of OVR) if (enLista.has(cc)) for (const q of cuotas) { const v = o[q.key]; if (v == null) continue; if (!(v > 0) || (q.unidad === 'INTEGER' && !Number.isInteger(v))) malasP.push(`${cc} (${q.label})`); }
     if (malasP.length) { e.textContent = 'Revisa las cuotas individuales: deben ser mayores que cero, y enteras cuando la unidad es INTEGER: ' + malasP.slice(0, 8).join(', ') + (malasP.length > 8 ? '…' : '') + '.'; e.hidden = false; return; }
     e.hidden = true;
-    try { localStorage.setItem('normalizador-metas-' + LABOR, JSON.stringify(Object.fromEntries(cuotas.map(q => [q.key, q.valor])))); } catch (err) {}
+    try { localStorage.setItem('normalizador-metas-' + metaKey(), JSON.stringify(Object.fromEntries(cuotas.map(q => [q.key, q.valor])))); } catch (err) {}
     const p = periodo();
-    const otrosCc = [...otrosPersonas().keys()], ccs = RES.rows.map(r => cfg.ccDe(RES, r)).filter(v => v != null).concat(EXTRA, otrosCc);
+    const otrosCc = cfg === cfgT ? [...otrosPersonas().keys()] : [], ccs = RES.rows.map(r => cfgT.ccDe(RES, r)).filter(v => v != null).concat(EXTRA, otrosCc);
     const out = generarPLQUCuotas(ccs, f(p.ini, 'mdy'), f(p.fin, 'mdy'), cuotas, cfg.excluir, OVR);
-    $('iPlqu').textContent = `${out.posiciones} posiciones · ${out.lineas} líneas${OVR.size ? ' · ' + OVR.size + ' con cuota individual' : ''}`;
-    const nPlqu = nombreSAP('PLQU', stamp());
+    const nInd = [...new Set(ccs)].filter(cc => OVR.has(cc)).length;
+    $('iPlqu').textContent = `${out.posiciones} posiciones · ${out.lineas} líneas${nInd ? ' · ' + nInd + ' con cuota individual' : ''}`;
+    const nPlqu = cfg === cfgT ? nombreSAP('PLQU', stamp()) : `PLQU_${cfg.prefijo}_OTROS_DESTAJOS_${stamp()}.txt`.toUpperCase();
     guardar(nPlqu, out.text);
-    window.Nube?.registrarCorrida?.({ labor: LABOR, nombreLabor: cfg.nombre, tipo: 'PLQU', archivo: ARCHIVO, base: BASE, n: out.lineas, nombres: [nPlqu], plqu: out.text });
+    window.Nube?.registrarCorrida?.({ labor: LABOR, nombreLabor: cfgT.nombre, tipo: 'PLQU', archivo: ARCHIVO, base: BASE, n: out.lineas, nombres: [nPlqu], plqu: out.text });
   };
 
   /* ---------- Carga de archivos ---------- */
