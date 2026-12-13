@@ -467,14 +467,28 @@ function toNum(v) {
   return isNaN(n) ? null : n;
 }
 
+/* Columnas que el traductor llena solo (ya no se piden en la plantilla): si faltan en el cargue se agregan vacías
+   en su posición de siempre, así el normalizado y el TXSTA salen con la misma estructura. */
+const COLS_APLICADORES = ["COMPAÑÍA COD", "COMPAÑÍA DESCRIPCIÓN", "FECHA", "NOMBRE", "CC", "SECUENCIA", "LOTE", "ZONA", "ANTESIS", "POST-ANTESIS", "BALÓN (POST-ANTESIS PASADA)", "1RA APLICACIÓN (A+P)", "2DA APLICACIÓN", "3RA APLICACIÓN", "PALMAS VISITADAS", "HA", "HI", "HF", "TI", "TE"];
+const COLS_MANTENIMIENTO = ["COMPAÑÍA COD", "COMPAÑÍA DESCRIPCIÓN", "FECHA", "CC", "NOMBRE", "SECUENCIA", "LOTE", "CUADRILLA", "SUB LABOR COD", "CANTIDAD", "UNIDAD", "HOJAS POR PALMA", "CICLO", "HI", "HF", "TI", "TE", "CRITERIO ASISTENCIA", "CONCEPTO ASISTENCIA", "ASISTENCIA EFECTIVA", "LLAVE"];
+function completarColumnas(hdrIn, rowsIn, canon) {
+  const hdr = hdrIn.map(h => (h == null ? '' : String(h).normalize('NFC').trim()));
+  let rows = rowsIn.map(r => { const a = r.slice(); while (a.length < hdr.length) a.push(null); return a; });
+  canon.forEach((c, k) => {
+    if (hdr.some(h => nk(h) === nk(c))) return;
+    let pos = 0; for (let j = k - 1; j >= 0; j--) { const i = hdr.findIndex(h => nk(h) === nk(canon[j])); if (i >= 0) { pos = i + 1; break; } }
+    hdr.splice(pos, 0, c); rows.forEach(r => r.splice(pos, 0, null));
+  });
+  return { hdr, rows };
+}
+
 /**
  * hdr: encabezados; rows: arrays de valores crudos (fechas como serie Excel, horas como fracción).
  * zonas: Map opcional "serial|cc" -> ZONA.
  * Devuelve { hdr, rows, obs, stats, col }
  */
 function normalizar(hdrIn, rowsIn, zonas) {
-  const hdr = hdrIn.map(h => (h == null ? '' : String(h).normalize('NFC').trim()));
-  const rows = rowsIn.map(r => { const a = r.slice(); while (a.length < hdr.length) a.push(null); return a; });
+  const { hdr, rows } = completarColumnas(hdrIn, rowsIn, COLS_APLICADORES);
   const col = name => hdr.findIndex(h => nk(h) === nk(name));
   const need = ['FECHA', 'NOMBRE', 'CC', 'SECUENCIA', 'LOTE', 'ANTESIS', 'BALÓN (POST-ANTESIS PASADA)', 'PALMAS VISITADAS', 'HI', 'HF', 'TE'];
   const faltan = need.filter(n => col(n) < 0);
@@ -512,6 +526,8 @@ function normalizar(hdrIn, rowsIn, zonas) {
   if (cCod >= 0 && cDes >= 0) {
     let n = 0;
     for (const r of rows) {
+      if (r[cDes] == null || r[cDes] === '') r[cDes] = 'TCO'; // valor fijo: ya no se pide en la plantilla
+      if (r[cCod] == null || r[cCod] === '') r[cCod] = 72;
       const e = COD_COMPANIA[r[cDes]];
       if (e !== undefined && r[cCod] !== e) { n++; r[cCod] = e; }
     }
@@ -827,8 +843,7 @@ const SIN_TIEMPO_MANT = new Set(['CQP', 'CQE']);
 const NOMBRE_MANT = { PODA: 'PODA', APORQUE: 'APORQUE', CQP: 'CONTROL QUIMICO DE PLATO', CQCC: 'CONTROL QUIMICO CALLE DE COSECHA', CQE: 'CONTROL QUIMICO DE ESTIPITE', LGG: 'LIMPIEZA GENERAL CON GUADAÑA', CB: 'CONTROL DE BEJUCO', ER: 'CALLE DE RACIMOS', AUSENCIA: 'NOVEDAD DE ASISTENCIA' };
 
 function normalizarMantenimiento(hdrIn, rowsIn) {
-  const hdr = hdrIn.map(h => (h == null ? '' : String(h).normalize('NFC').trim()));
-  const rows = rowsIn.map(r => { const a = r.slice(); while (a.length < hdr.length) a.push(null); return a; });
+  const { hdr, rows } = completarColumnas(hdrIn, rowsIn, COLS_MANTENIMIENTO);
   const col = name => hdr.findIndex(h => nk(h) === nk(name));
   const need = ['FECHA', 'CC', 'NOMBRE', 'LOTE', 'SUB LABOR COD', 'CANTIDAD', 'HI', 'HF', 'CRITERIO ASISTENCIA'];
   const faltan = need.filter(n => col(n) < 0);
@@ -860,7 +875,9 @@ function normalizarMantenimiento(hdrIn, rowsIn) {
     if (r[c.COD] == null || r[c.COD] === '') r[c.COD] = 72;
     if (r[c.DES] == null || r[c.DES] === '') r[c.DES] = 'TCO';
     if (r[c.CC] == null) flag(i, 'CC', 'Fila sin cédula: no se envía a SAP');
-    if (r[c.CRIT] == null) { r[c.CRIT] = 'A'; flag(i, 'CRITERIO ASISTENCIA', 'Criterio vacío: se asume A (asistencia)'); }
+    if (r[c.CRIT] == null) { r[c.CRIT] = 'A'; if (r[c.SUB] == null) flag(i, 'CRITERIO ASISTENCIA', 'Criterio vacío: se asume A (asistencia)'); }
+    if (c.UND >= 0 && (r[c.UND] == null || r[c.UND] === '') && r[c.CRIT] === 'A' && UNIDAD_MANT[r[c.SUB]]) r[c.UND] = UNIDAD_MANT[r[c.SUB]];
+    if (c.CONC >= 0 && (r[c.CONC] == null || r[c.CONC] === '') && CRITERIOS_MANT[r[c.CRIT]]) r[c.CONC] = CRITERIOS_MANT[r[c.CRIT]];
   });
 
   // Grupo por persona (todo el archivo): según sus sublabores
@@ -1697,7 +1714,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
   /* ---------- Configuración por labor ---------- */
   const LABORES = {
     aplicadores: {
-      plantilla: [["COMPAÑÍA COD", "Se llena sola (puede ir vacía)", "Código de la compañía", "72"], ["COMPAÑÍA DESCRIPCIÓN", "Se llena sola (puede ir vacía)", "Compañía", "TCO"], ["FECHA", "Obligatoria", "Fecha del trabajo (dd/mm/aaaa)", "21/11/2026"], ["NOMBRE", "Obligatoria", "Nombre completo del aplicador", "PEREZ GOMEZ JUAN"], ["CC", "Obligatoria", "Cédula, solo números. Vacía = PRACTICA (NIT 860051534)", "1087000000"], ["SECUENCIA", "Se calcula (dejar vacía)", "Orden del registro en el día", ""], ["LOTE", "Obligatoria", "Código del lote", "IT21"], ["ZONA", "Opcional", "Zona (Z1…Z5). Si va vacía, usa el archivo de zonas", "Z1"], ["ANTESIS", "Obligatoria", "Palmas aplicadas en antesis", "224"], ["POST-ANTESIS", "Opcional", "Palmas aplicadas en post-antesis", "0"], ["BALÓN (POST-ANTESIS PASADA)", "Obligatoria", "Palmas balón (puede ir 0)", "0"], ["1RA APLICACIÓN (A+P)", "Se calcula (dejar vacía)", "ANTESIS + POST-ANTESIS", ""], ["2DA APLICACIÓN", "Opcional", "Palmas segunda aplicación", ""], ["3RA APLICACIÓN", "Opcional", "Palmas tercera aplicación", ""], ["PALMAS VISITADAS", "Obligatoria", "Palmas visitadas en el lote", "1085"], ["HA", "Obligatoria", "Hectáreas trabajadas (SAP rechaza el VALUE vacío)", "9.43"], ["HI", "Obligatoria", "Hora inicio (hh:mm:ss)", "07:42:00"], ["HF", "Obligatoria", "Hora fin (hh:mm:ss)", "11:56:00"], ["TI", "Opcional", "Tiempo improductivo (hh:mm:ss)", "00:15:00"], ["TE", "Se calcula (dejar vacía)", "Tiempo efectivo en horas", ""]],
+      plantilla: [["FECHA", "Obligatoria", "Fecha del trabajo (dd/mm/aaaa)", "21/11/2026"], ["NOMBRE", "Obligatoria", "Nombre completo del aplicador", "PEREZ GOMEZ JUAN"], ["CC", "Obligatoria", "Cédula, solo números. Vacía = PRACTICA (NIT 860051534)", "1087000000"], ["LOTE", "Obligatoria", "Código del lote", "IT21"], ["ZONA", "Opcional", "Zona (Z1…Z5). Si va vacía, usa el archivo de zonas", "Z1"], ["ANTESIS", "Obligatoria", "Palmas aplicadas en antesis", "224"], ["POST-ANTESIS", "Opcional", "Palmas aplicadas en post-antesis", "0"], ["BALÓN (POST-ANTESIS PASADA)", "Obligatoria", "Palmas balón (puede ir 0)", "0"], ["1RA APLICACIÓN (A+P)", "Se calcula (dejar vacía)", "ANTESIS + POST-ANTESIS", ""], ["2DA APLICACIÓN", "Opcional", "Palmas segunda aplicación", ""], ["3RA APLICACIÓN", "Opcional", "Palmas tercera aplicación", ""], ["PALMAS VISITADAS", "Obligatoria", "Palmas visitadas en el lote", "1085"], ["HA", "Obligatoria", "Hectáreas trabajadas (SAP rechaza el VALUE vacío)", "9.43"], ["HI", "Obligatoria", "Hora inicio (hh:mm:ss)", "07:42:00"], ["HF", "Obligatoria", "Hora fin (hh:mm:ss)", "11:56:00"], ["TI", "Opcional", "Tiempo improductivo (hh:mm:ss)", "00:15:00"]],
       nombre: 'Aplicadores', tag: 'Aplicadores ANA · ET_APLICADORES', evento: 'ET_APLICADORES', prefijo: 'APLICADORES',
       hint: 'Hoja1 con FECHA, NOMBRE, CC, LOTE, ZONA, ANTESIS, HA, HI, HF, TI… (.xlsx)',
       pasos: [
@@ -1721,7 +1738,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
       obsHint: 'Revisa sobre todo ANTESIS vacía, lotes no estándar, horas faltantes y llaves duplicadas antes de cargar.',
     },
     mantenimiento: {
-      plantilla: [["COMPAÑÍA COD", "Se llena sola (puede ir vacía)", "Código de la compañía", "72"], ["COMPAÑÍA DESCRIPCIÓN", "Se llena sola (puede ir vacía)", "Compañía", "TCO"], ["FECHA", "Obligatoria", "Fecha del trabajo (dd/mm/aaaa)", "21/10/2026"], ["CC", "Obligatoria", "Cédula, solo números", "1004000000"], ["NOMBRE", "Obligatoria", "Nombre completo", "PEREZ GOMEZ JUAN"], ["SECUENCIA", "Se calcula (dejar vacía)", "Orden del registro en el día", ""], ["LOTE", "Obligatoria", "Código del lote (vacío en novedades)", "IS20"], ["CUADRILLA", "Opcional", "Cuadrilla", ""], ["SUB LABOR COD", "Obligatoria", "PODA, APORQUE, CQCC, CQP, CQE, LGG, CB, CA, ER", "PODA"], ["CANTIDAD", "Obligatoria", "Cantidad hecha", "152"], ["UNIDAD", "Opcional", "Unidad de la cantidad", "PALMA"], ["HOJAS POR PALMA", "Opcional (PODA y APORQUE)", "Hojas por palma del lote (va en GENERICNUMBER1). Vacía: se toma del archivo de hojas por palma o de la tabla base de la web", "15"], ["CICLO", "Opcional (PODA y APORQUE)", "Ciclo del lote en días (va en GENERICNUMBER2). Vacío: se toma del archivo de hojas por palma o de la tabla base de la web", "299"], ["HI", "Obligatoria", "Hora inicio (hh:mm:ss). CQP y CQE no llevan tiempo", "06:28:00"], ["HF", "Obligatoria", "Hora fin (hh:mm:ss)", "15:30:00"], ["TI", "Opcional", "Tiempo improductivo (hh:mm:ss)", ""], ["TE", "Se calcula (dejar vacía)", "Tiempo efectivo en horas", ""], ["CRITERIO ASISTENCIA", "Obligatoria", "A = asistencia; otro código = novedad. Vacío se toma como A", "A"], ["CONCEPTO ASISTENCIA", "Opcional", "Descripción del criterio", "ASISTENCIA"], ["ASISTENCIA EFECTIVA", "Se calcula (dejar vacía)", "Proporción del día (suma 1)", ""], ["LLAVE", "Se calcula (dejar vacía)", "Llave única del registro", ""]],
+      plantilla: [["FECHA", "Obligatoria", "Fecha del trabajo (dd/mm/aaaa)", "21/10/2026"], ["CC", "Obligatoria", "Cédula, solo números", "1004000000"], ["NOMBRE", "Obligatoria", "Nombre completo", "PEREZ GOMEZ JUAN"], ["LOTE", "Obligatoria", "Código del lote (vacío en novedades)", "IS20"], ["CUADRILLA", "Opcional", "Cuadrilla", ""], ["SUB LABOR COD", "Obligatoria", "PODA, APORQUE, CQCC, CQP, CQE, LGG, CB, CA, ER", "PODA"], ["CANTIDAD", "Obligatoria", "Cantidad hecha", "152"], ["HOJAS POR PALMA", "Opcional (PODA y APORQUE)", "Hojas por palma del lote (va en GENERICNUMBER1). Vacía: se toma del archivo de hojas por palma o de la tabla base de la web", "15"], ["CICLO", "Opcional (PODA y APORQUE)", "Ciclo del lote en días (va en GENERICNUMBER2). Vacío: se toma del archivo de hojas por palma o de la tabla base de la web", "299"], ["HI", "Obligatoria", "Hora inicio (hh:mm:ss). CQP y CQE no llevan tiempo", "06:28:00"], ["HF", "Obligatoria", "Hora fin (hh:mm:ss)", "15:30:00"], ["TI", "Opcional", "Tiempo improductivo (hh:mm:ss)", ""], ["CRITERIO ASISTENCIA", "Obligatoria", "A = asistencia; otro código = novedad. Vacío se toma como A", "A"]],
       nombre: 'Mantenimiento', tag: 'Mantenimiento · ET_MANTENIMIENTO', evento: 'ET_MANTENIMIENTO', prefijo: 'MANTENIMIENTO',
       hint: 'Transaccional: formato de la plantilla (SUB LABOR COD, CANTIDAD…) o pivoteado con una columna por sublabor (CQP, CQCC, CQE, LGG, CB) — se despivotea solo (.xlsx)',
       pasos: [
@@ -1732,7 +1749,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
         ['Exporta', 'Excel con observaciones, TXSTA, TXTA y PLQU de días y horas.'],
       ],
       normalizar: (h, r) => normalizarMantenimientoCompleto(h, r, ASIS, HPPF), exportar: exportarMantenimiento, asistencia: true,
-      plantillaAsis: [["FECHA","Obligatoria","Día (dd/mm/aaaa). Una fila por persona y día","21/11/2026"],["CC","Obligatoria","Cédula, solo números","1004000000"],["NOMBRE","Opcional","Si va vacío se toma del transaccional","PEREZ GOMEZ JUAN"],["CUADRILLA","Opcional","Si va vacía se toma del transaccional","2"],["LABOR","Opcional","Labor de la persona (PODA, APORQUE, CQCC…): da el GRUPO a quien solo tiene novedades","PODA"],["CRITERIO ASISTENCIA","Obligatoria","A, F, I, PR, PNR, EN, CP, V, SP, IND, EMO, EX o R","F"],["CONCEPTO ASISTENCIA","Opcional","Se completa con el criterio si va vacío","INASISTENCIA"]],
+      plantillaAsis: [["FECHA","Obligatoria","Día (dd/mm/aaaa). Una fila por persona y día","21/11/2026"],["CC","Obligatoria","Cédula, solo números","1004000000"],["NOMBRE","Opcional","Si va vacío se toma del transaccional","PEREZ GOMEZ JUAN"],["CUADRILLA","Opcional","Si va vacía se toma del transaccional","2"],["LABOR","Opcional","Labor de la persona (PODA, APORQUE, CQCC…): da el GRUPO a quien solo tiene novedades","PODA"],["CRITERIO ASISTENCIA","Obligatoria","A, F, I, PR, PNR, EN, CP, V, SP, IND, EMO, EX o R","F"]],
       cuotas: [
         { key: 'DIAS', nombre: 'Q_MANTENIMIENTO_META_DIAS_Q', unidad: 'INTEGER', label: 'Meta días', def: 13 },
         { key: 'HORAS', nombre: 'Q_MANTENIMIENTO_META_HORAS_Q', unidad: 'QUANTITY', label: 'Meta horas', def: 65 },
@@ -1747,7 +1764,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
       obsHint: 'Revisa sobre todo sublabores sin grupo, horas faltantes, novedades el mismo día que asistencia y llaves duplicadas.',
     },
     sanidad: {
-      plantilla: [["Fecha", "Obligatoria", "Fecha del trabajo (dd/mm/aaaa)", "21/11/2026"], ["Identificación", "Obligatoria", "Cédula, solo números", "1087000000"], ["Nombre", "Obligatoria", "Nombre completo", "PEREZ GOMEZ ANA"], ["Lote/Bloque", "Obligatoria", "Código del lote (debe existir en TCO_LOTES)", "IT02"], ["Cantidad", "Obligatoria", "Cantidad hecha", "12.5"], ["Labor", "Obligatoria", "Código de la labor: LP, CPL, PNEC, CFT, E, RTO…", "LP"], ["Unidad", "Opcional", "Palma, HA u Horas", "HA"], ["Nomb_Labor", "Opcional", "Nombre de la labor", "LECTURA DE PLAGAS"], ["Hora inicio", "Obligatoria", "Hora inicio (hh:mm:ss). Sin horas o duración cero se imputa", "09:14:37"], ["Hora fin", "Obligatoria", "Hora fin (hh:mm:ss)", "11:34:45"], ["Tiempo improductivo", "Opcional", "Tiempo improductivo (hh:mm:ss)", ""]],
+      plantilla: [["Fecha", "Obligatoria", "Fecha del trabajo (dd/mm/aaaa)", "21/11/2026"], ["Identificación", "Obligatoria", "Cédula, solo números", "1087000000"], ["Nombre", "Obligatoria", "Nombre completo", "PEREZ GOMEZ ANA"], ["Lote/Bloque", "Obligatoria", "Código del lote (debe existir en TCO_LOTES)", "IT02"], ["Cantidad", "Obligatoria", "Cantidad hecha", "12.5"], ["Labor", "Obligatoria", "Código de la labor: LP, CPL, PNEC, CFT, E, RTO…", "LP"], ["Nomb_Labor", "Opcional", "Nombre de la labor", "LECTURA DE PLAGAS"], ["Hora inicio", "Obligatoria", "Hora inicio (hh:mm:ss). Sin horas o duración cero se imputa", "09:14:37"], ["Hora fin", "Obligatoria", "Hora fin (hh:mm:ss)", "11:34:45"], ["Tiempo improductivo", "Opcional", "Tiempo improductivo (hh:mm:ss)", ""]],
       nombre: 'Sanidad', tag: 'Sanidad · ET_SANIDAD', evento: 'ET_SANIDAD', prefijo: 'SANIDAD',
       hint: 'La data cruda (Fecha, Identificación, Nombre, Lote/Bloque, Cantidad, Labor, Unidad, Nomb_Labor, Hora inicio, Hora fin…) o el formato de 18 columnas (.xlsx)',
       pasos: [
@@ -1770,7 +1787,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
       obsHint: 'Revisa sobre todo lotes que no están en TCO_LOTES, registros sin horas y duraciones imputadas.',
     },
     otros: {
-      plantilla: [["FECHA", "Obligatoria", "Fecha del pago o de la novedad (dd/mm/aaaa)", "19/11/2026"], ["CC", "Obligatoria", "Cédula, solo números", "1087000002"], ["NOMBRE", "Opcional", "Nombre completo (va en GENERICATTRIBUTE3). Si va vacío queda en observaciones", "PEREZ GOMEZ JUAN"], ["LABOR", "Obligatoria", "Labor del pago (va en CHANNEL). Ej.: COSECHA, MANTENIMIENTO, APLICADORES, REUBICADOS. Si va vacía: OTROS DESTAJOS", "COSECHA"], ["COD NOVEDAD", "Obligatoria", "Código de la novedad (va en PRODUCTID y en GENERICATTRIBUTE7). DPN = DESTAJO POR NOVEDAD (valor en pesos) · DPH5 = DESTAJO POR HORAS EN CAMPO (horas × 14.800) · DPH7 = DESTAJO POR HORAS EN HORARIO ADMINISTRATIVO (horas × 10.572) · DPHAAP = DESTAJO POR HECTAREAS APLICADORES (hectáreas × tarifa del escalafón de Aplicadores)", "DPN"], ["VALOR", "Obligatoria", "Va en VALUE. La unidad NO se digita: el traductor la pone sola en la transacción (UNITTYPEFORVALUE = COP para DPN; quantity para DPH5, DPH7 y DPHAAP; y GA8 = COP, HORAS o HECTAREAS). Según el código: DPN = pesos a pagar; DPH5 y DPH7 = horas; DPHAAP = hectáreas. SAP calcula el pago de DPH5, DPH7 y DPHAAP. Hasta 2 decimales, sin signo $ ni puntos de miles", "657172"], ["DESCRIPCIÓN", "Obligatoria", "Motivo del pago (va en GENERICATTRIBUTE6). Ej.: LIQUIDACIÓN DESTAJO, DESTAJO REUBICADOS, AJUSTE DIA", "LIQUIDACIÓN DESTAJO"], ["CONCEPTO", "Opcional", "Va en GENERICATTRIBUTE23. Si va vacío se toma el del código (DPN = DESTAJO POR NOVEDAD, DPH5 = DESTAJO POR HORAS EN CAMPO, DPH7 = DESTAJO POR HORAS EN HORARIO ADMINISTRATIVO, DPHAAP = DESTAJO POR HECTAREAS APLICADORES)", "DESTAJO POR NOVEDAD"]],
+      plantilla: [["FECHA", "Obligatoria", "Fecha del pago o de la novedad (dd/mm/aaaa)", "19/11/2026"], ["CC", "Obligatoria", "Cédula, solo números", "1087000002"], ["NOMBRE", "Opcional", "Nombre completo (va en GENERICATTRIBUTE3). Si va vacío queda en observaciones", "PEREZ GOMEZ JUAN"], ["COD NOVEDAD", "Obligatoria", "Código de la novedad (va en PRODUCTID y en GENERICATTRIBUTE7). DPN = DESTAJO POR NOVEDAD (valor en pesos) · DPH5 = DESTAJO POR HORAS EN CAMPO (horas × 14.800) · DPH7 = DESTAJO POR HORAS EN HORARIO ADMINISTRATIVO (horas × 10.572) · DPHAAP = DESTAJO POR HECTAREAS APLICADORES (hectáreas × tarifa del escalafón de Aplicadores)", "DPN"], ["VALOR", "Obligatoria", "Va en VALUE. La unidad NO se digita: el traductor la pone sola en la transacción (UNITTYPEFORVALUE = COP para DPN; quantity para DPH5, DPH7 y DPHAAP; y GA8 = COP, HORAS o HECTAREAS). Según el código: DPN = pesos a pagar; DPH5 y DPH7 = horas; DPHAAP = hectáreas. SAP calcula el pago de DPH5, DPH7 y DPHAAP. Hasta 2 decimales, sin signo $ ni puntos de miles", "657172"], ["DESCRIPCIÓN", "Obligatoria", "Motivo del pago (va en GENERICATTRIBUTE6). Ej.: LIQUIDACIÓN DESTAJO, DESTAJO REUBICADOS, AJUSTE DIA", "LIQUIDACIÓN DESTAJO"]],
       nombre: 'Otros destajos', tag: 'Otros destajos · ET_OTROS_DESTAJOS', evento: 'ET_OTROS_DESTAJOS', prefijo: 'OTROS_DESTAJOS',
       hint: 'BD cruda con FECHA, CC, NOMBRE, LABOR, COD NOVEDAD, VALOR, DESCRIPCIÓN y CONCEPTO: una fila por pago (.xlsx)',
       pasos: [
@@ -1791,7 +1808,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
       obsHint: 'Revisa sobre todo labores vacías, códigos de novedad vacíos o desconocidos, pagos sin cédula o sin valor, valores negativos y dos pagos el mismo día para la misma persona.',
     },
     arrendamiento: {
-      plantilla: [["FECHA", "Obligatoria", "Fecha del uso o del corte (dd/mm/aaaa). Define la quincena", "19/11/2026"], ["CC", "Obligatoria", "Cédula, solo números", "1087000002"], ["NOMBRE", "Opcional", "Nombre completo (va en GENERICATTRIBUTE3)", "PEREZ GOMEZ JUAN"], ["LABOR", "Obligatoria", "Labor (va en CHANNEL). Vacía: COSECHA", "COSECHA"], ["COD ARRENDAMIENTO", "Obligatoria", "Código del equipo (PRODUCTID). MS = MAQUINA STIHL CORTADORA DE PALMA. Vacío: MS", "MS"], ["DÍAS", "Obligatoria", "Días de uso del equipo (va en VALUE, quantity). SAP multiplica por el valor día de LT_ARRENDAMIENTO_VALOR_UNITARIO. Puede ser una línea con los días de la quincena o una por día con 1", "8"], ["DESCRIPCIÓN", "Opcional", "Va en GENERICATTRIBUTE6. Vacía: ARRENDAMIENTO + equipo", "ARRENDAMIENTO MS"]],
+      plantilla: [["FECHA", "Obligatoria", "Fecha del uso o del corte (dd/mm/aaaa). Define la quincena", "19/11/2026"], ["CC", "Obligatoria", "Cédula, solo números", "1087000002"], ["NOMBRE", "Opcional", "Nombre completo (va en GENERICATTRIBUTE3)", "PEREZ GOMEZ JUAN"], ["COD ARRENDAMIENTO", "Obligatoria", "Código del equipo (PRODUCTID). MS = MAQUINA STIHL CORTADORA DE PALMA. Vacío: MS", "MS"], ["DÍAS", "Obligatoria", "Días de uso del equipo (va en VALUE, quantity). SAP multiplica por el valor día de LT_ARRENDAMIENTO_VALOR_UNITARIO. Puede ser una línea con los días de la quincena o una por día con 1", "8"], ["DESCRIPCIÓN", "Opcional", "Va en GENERICATTRIBUTE6. Vacía: ARRENDAMIENTO + equipo", "ARRENDAMIENTO MS"]],
       nombre: 'Arrendamiento', tag: 'Arrendamiento · ET_TCO_ARRENDAMIENTO', evento: 'ET_TCO_ARRENDAMIENTO', prefijo: 'ARRENDAMIENTO',
       hint: 'BD cruda con FECHA, CC, NOMBRE, LABOR, COD ARRENDAMIENTO y DÍAS: una fila por persona y equipo (.xlsx)',
       pasos: [
@@ -1811,7 +1828,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
       obsHint: 'Revisa sobre todo códigos de equipo desconocidos, días que no son enteros y personas con más de 16 días en la quincena.',
     },
     descuentos: {
-      plantilla: [["FECHA", "Obligatoria", "Fecha de entrega del artículo (dd/mm/aaaa). Define la quincena de la primera cuota (21 del mes anterior al 5 = Q1; 6 al 20 = Q2)", "25/11/2026"], ["CC", "Obligatoria", "Cédula, solo números", "1087000002"], ["NOMBRE", "Opcional", "Nombre completo (va en GENERICATTRIBUTE3)", "PEREZ GOMEZ JUAN"], ["LABOR", "Obligatoria", "Labor (va en CHANNEL). Vacía: COSECHA", "COSECHA"], ["COD ARTÍCULO", "Obligatoria", "Código del artículo (PRODUCTID): MAC Machete, PLI Piedra lima, FMA Funda de machete, PEI Peinilla, CHU Chuzo, ROD Rodamiento, TEX Textil. También sirve el nombre", "MAC"], ["VALOR TOTAL", "Obligatoria", "Valor total del artículo en pesos, positivo (SAP lo descuenta)", "45000"], ["CUOTAS", "Obligatoria", `Número de cuotas quincenales (1 a ${MAX_CUOTAS}). Se parte en pesos enteros; la última cuota ajusta la diferencia`, "3"], ["DESCRIPCIÓN", "Opcional", "Detalle; va en GENERICATTRIBUTE6 junto con la cuota", "MACHETE 22 PULGADAS"]],
+      plantilla: [["FECHA", "Obligatoria", "Fecha de entrega del artículo (dd/mm/aaaa). Define la quincena de la primera cuota (21 del mes anterior al 5 = Q1; 6 al 20 = Q2)", "25/11/2026"], ["CC", "Obligatoria", "Cédula, solo números", "1087000002"], ["NOMBRE", "Opcional", "Nombre completo (va en GENERICATTRIBUTE3)", "PEREZ GOMEZ JUAN"], ["COD ARTÍCULO", "Obligatoria", "Código del artículo (PRODUCTID): MAC Machete, PLI Piedra lima, FMA Funda de machete, PEI Peinilla, CHU Chuzo, ROD Rodamiento, TEX Textil. También sirve el nombre", "MAC"], ["VALOR TOTAL", "Obligatoria", "Valor total del artículo en pesos, positivo (SAP lo descuenta)", "45000"], ["CUOTAS", "Obligatoria", `Número de cuotas quincenales (1 a ${MAX_CUOTAS}). Se parte en pesos enteros; la última cuota ajusta la diferencia`, "3"], ["DESCRIPCIÓN", "Opcional", "Detalle; va en GENERICATTRIBUTE6 junto con la cuota", "MACHETE 22 PULGADAS"]],
       nombre: 'Descuentos', tag: 'Descuentos · ET_TCO_DESCUENTOS', evento: 'ET_TCO_DESCUENTOS', prefijo: 'DESCUENTOS',
       hint: 'BD cruda con FECHA, CC, NOMBRE, LABOR, COD ARTÍCULO, VALOR TOTAL y CUOTAS: una fila por artículo entregado (.xlsx)',
       pasos: [
