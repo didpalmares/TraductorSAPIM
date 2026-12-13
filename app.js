@@ -1,4 +1,4 @@
-/* Normalizador de labores · capa de nube
+/* TRADUCTOR DE LABORES DE CAMPO A SAP IM · capa de nube
    Login de colaboradores, registros web compartidos, histórico de corridas y de cambios (Supabase),
    y aviso de versión nueva publicada en GitHub Pages. */
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
@@ -21,7 +21,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 #nbLogin .lg-brand img{height:46px;display:block}
 #nbLogin .lg-hero{position:relative;max-width:520px}
 #nbLogin .lg-kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#a7e3c4;font-weight:700}
-#nbLogin .lg-hero h1{font-size:34px;line-height:1.1;margin:10px 0 14px;font-weight:800}
+#nbLogin .lg-hero h1{font-size:30px;line-height:1.15;margin:10px 0 14px;font-weight:800}
 #nbLogin .lg-hero p{color:#d6e9df;font-size:15px;line-height:1.55;margin:0 0 22px}
 #nbLogin .lg-labs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
 #nbLogin .lg-labs span{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:600}
@@ -69,7 +69,7 @@ async function revisarVersion() {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
     const v = (await r.json()).version;
     if (v && v !== VERSION && !$('nbNueva')) {
-      document.body.insertAdjacentHTML('beforeend', `<div id="nbNueva">Hay una versión nueva del normalizador.<button type="button">Actualizar</button></div>`);
+      document.body.insertAdjacentHTML('beforeend', `<div id="nbNueva">Hay una versión nueva del traductor.<button type="button">Actualizar</button></div>`);
       $('nbNueva').querySelector('button').onclick = () => location.replace(location.pathname + '?v=' + encodeURIComponent(v) + location.hash);
     }
   } catch (e) {}
@@ -89,7 +89,7 @@ let USUARIO = null;
 /* ---------- login ---------- */
 function pantallaLogin(modo = 'entrar', msg = '') {
   $('nbLogin')?.remove();
-  const titulos = { entrar: ['Ingresar', 'Normalizador de labores a SAP Incentive Management (IM). Ingresa con tu correo y contraseña de colaborador.'], olvido: ['Recuperar contraseña', 'Te enviamos un enlace a tu correo para crear una contraseña nueva.'], nueva: ['Crea tu contraseña', 'Escribe la contraseña con la que vas a ingresar.'] };
+  const titulos = { entrar: ['Ingresar', 'TRADUCTOR DE LABORES DE CAMPO A SAP IM. Ingresa con tu correo y contraseña de colaborador.'], olvido: ['Recuperar contraseña', 'Te enviamos un enlace a tu correo para crear una contraseña nueva.'], nueva: ['Crea tu contraseña', 'Escribe la contraseña con la que vas a ingresar.'] };
   const [t, s] = titulos[modo];
   const logo = document.querySelector('img[alt="Palmas de Tumaco"]')?.src || '';
   const logoSap = document.querySelector('img[alt="SAP"]')?.src || '';
@@ -99,7 +99,7 @@ function pantallaLogin(modo = 'entrar', msg = '') {
       <div class="lg-brand">${logo ? `<div class="chip"><img src="${logo}" alt="Palmas de Tumaco"></div>` : ''}${logoSap ? `<span class="x">×</span><div class="chip sap"><img src="${logoSap}" alt="SAP"></div>` : ''}</div>
       <div class="lg-hero">
         <div class="lg-kicker">Palmas de Tumaco · TCO6</div>
-        <h1>Normalizador de labores a SAP Incentive Management (IM)</h1>
+        <h1>TRADUCTOR DE LABORES DE CAMPO A SAP IM</h1>
         <p>Sube el cargue de campo, valida y obtén en segundos el normalizado, los TXSTA/TXTA y el PLQU listos para SAP.</p>
         <div class="lg-labs"><span>Aplicadores</span><span>Mantenimiento</span><span>Sanidad</span><span>Otros destajos</span><span>Cosecha</span></div>
         <div class="lg-feat">

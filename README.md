@@ -1,4 +1,4 @@
-# Normalizador de labores · Palmas de Tumaco (SAP IM · TCO6)
+# TRADUCTOR DE LABORES DE CAMPO A SAP IM · Palmas de Tumaco (TCO6)
 
 Web para normalizar los cargues de Aplicadores, Mantenimiento, Sanidad, Otros destajos y Cosecha y generar los TXSTA/TXTA y PLQU de SAP Commissions.
 
@@ -12,7 +12,7 @@ Web para normalizar los cargues de Aplicadores, Mantenimiento, Sanidad, Otros de
 
 | Archivo | Qué es |
 |---|---|
-| `index.html` | El normalizador |
+| `index.html` | El traductor |
 | `app.js` | Login, guardado en la base, histórico y aviso de versión nueva |
 | `config.js` | URL y llave pública de Supabase (se llena una vez) |
 | `supabase/schema.sql` | Tablas, permisos e historial (se ejecuta una vez en Supabase) |
