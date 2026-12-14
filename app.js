@@ -169,6 +169,7 @@ async function cargarCompanias(user) {
   let lista = ['TCO'];
   try {
     const { data, error } = await sb.from('colaboradores').select('rol,companias').ilike('email', user.email).maybeSingle();
+    window.ES_SUPER_ADMIN = !error && !!data && data.rol === 'SUPER ADMINISTRADOR'; // solo para el rótulo; el permiso real lo da la base
     if (!error && data) lista = data.rol === 'SUPER ADMINISTRADOR' ? ['TCO', 'OTE', 'STX'] : (Array.isArray(data.companias) && data.companias.length ? data.companias : ['TCO']);
   } catch (e) { /* sin la columna companias: solo TCO */ }
   window.CIAS_PERMITIDAS = lista;
@@ -211,7 +212,8 @@ let SNAP = new Map(), sincronizando = false, pendienteSync = null, ultimaEscritu
 
 async function cargarPendientes(primera = false) {
   estado('Cargando registros…');
-  const { data, error } = await sb.from('otros_destajos').select('*').eq('estado', 'pendiente').eq('eliminado', false).order('fecha').limit(5000);
+  // Pendientes: solo los del usuario (el super admin ve los de todos en el histórico, pero no se le mezclan en su trabajo)
+  const { data, error } = await sb.from('otros_destajos').select('*').eq('estado', 'pendiente').eq('eliminado', false).eq('creado_por', USUARIO.id).order('fecha').limit(5000);
   if (error) { estado('⚠ No se pudieron cargar los registros: ' + error.message); return; }
   SNAP = new Map(data.map(r => [r.id, firma(aFila(aManual(r)))]));
   let lista = data.map(aManual);
@@ -305,7 +307,7 @@ function bajar(nombre, data) {
 function abrirHistorico(tab = 'corridas') {
   $('nbHist')?.remove();
   document.body.insertAdjacentHTML('beforeend', `<div id="nbHist" role="dialog" aria-modal="true" aria-label="Histórico"><div class="box">
-    <div class="top"><h2>🕘 Histórico</h2><div class="tabs"><button type="button" data-t="corridas">Corridas y descargas</button> <button type="button" data-t="registros">Registros web (otros destajos, arrendamiento, descuentos)</button></div><button type="button" class="btn ghost sm" id="nbCerrar">Cerrar ✕</button></div>
+    <div class="top"><h2>🕘 Histórico <small class="hint">${window.ES_SUPER_ADMIN ? '· de todos los usuarios (super administrador)' : '· solo tus cargues'}</small></h2><div class="tabs"><button type="button" data-t="corridas">Corridas y descargas</button> <button type="button" data-t="registros">Registros web (otros destajos, arrendamiento, descuentos)</button></div><button type="button" class="btn ghost sm" id="nbCerrar">Cerrar ✕</button></div>
     <div id="nbCont"></div></div></div>`);
   $('nbCerrar').onclick = () => $('nbHist').remove();
   $('nbHist').addEventListener('click', e => { if (e.target.id === 'nbHist') $('nbHist').remove(); });
