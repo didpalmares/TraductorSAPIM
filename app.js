@@ -51,7 +51,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 #nbBar{position:sticky;top:0;z-index:50;display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;padding:6px 14px;background:#0f3b2e;color:#e2e8f0;font-size:12px}
 #nbBar button{background:#ffffff1a;color:#fff;border:1px solid #ffffff40;border-radius:6px;padding:4px 10px;cursor:pointer;font:inherit}
 #nbBar .estado{margin-right:auto;opacity:.85}
-#nbNueva{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9998;background:#1F4E78;color:#fff;padding:10px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:13px}
+#nbNueva{z-index:10001;position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:9998;background:#1F4E78;color:#fff;padding:10px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);font-size:13px}
 #nbNueva button{margin-left:10px;background:#fff;color:#1F4E78;border:0;border-radius:6px;padding:5px 10px;font-weight:600;cursor:pointer}
 #nbHist{position:fixed;inset:0;z-index:9990;background:rgba(15,23,42,.55);display:flex;justify-content:center;align-items:flex-start;padding:24px 12px;overflow:auto}
 #nbHist .box{background:#fff;border-radius:12px;width:100%;max-width:1250px;padding:18px 20px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
@@ -73,6 +73,9 @@ async function revisarVersion() {
   try {
     const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
     const v = (await r.json()).version;
+    const ir = () => location.replace(location.pathname + '?v=' + encodeURIComponent(v) + location.hash);
+    // En la pantalla de ingreso no hay trabajo que perder: se carga la versión nueva sola
+    if (v && v !== VERSION && $('nbLogin') && !$('nbPass')?.value) return ir();
     if (v && v !== VERSION && !$('nbNueva')) {
       document.body.insertAdjacentHTML('beforeend', `<div id="nbNueva">Hay una versión nueva del traductor.<button type="button">Actualizar</button></div>`);
       $('nbNueva').querySelector('button').onclick = () => location.replace(location.pathname + '?v=' + encodeURIComponent(v) + location.hash);
@@ -93,7 +96,7 @@ let USUARIO = null;
 
 /* ---------- login ---------- */
 function pantallaLogin(modo = 'entrar', msg = '') {
-  $('nbLogin')?.remove();
+  $('nbLogin')?.remove(); setTimeout(revisarVersion, 0);
   const titulos = { entrar: ['Ingresar', 'TRADUCTOR DE LABORES DE CAMPO A SAP IM. Ingresa con tu correo y contraseña de colaborador.'], olvido: ['Recuperar contraseña', 'Te enviamos un enlace a tu correo para crear una contraseña nueva.'], nueva: ['Crea tu contraseña', 'Escribe la contraseña con la que vas a ingresar.'] };
   const [t, s] = titulos[modo];
   const LG = window.LOGOS_CIAS || {};
