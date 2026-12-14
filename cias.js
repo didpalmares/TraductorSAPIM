@@ -177,7 +177,7 @@
     const T = tabla(aoa), obs = [], c = leerComun(T, obs, ['cc', 'fecha']);
     const i = {
       sigla: T.col('Sigla Tipo Palma', 'Cod. Tipo Palma'), palma: T.col('Tipo Palma'), lote: T.col('Lote'), prog: T.col('Programa'),
-      inf1: T.col('Inflorescencias 1ra Aplicación', 'Inflorescencias 1ra Aplicacion'), palmas: T.col('Palmas recorridas'), ha: T.col('HA', 'Ha'),
+      inf1: T.col('Inflorescencias 1ra Aplicación', 'Inflorescencias 1ra Aplicacion'), inf2: T.col('Inflorescencias 2da Aplicación', 'Inflorescencias 2da Aplicacion', 'Inflorescencias 2a Aplicación'), palmas: T.col('Palmas recorridas'), ha: T.col('HA', 'Ha'),
       hi: T.col('Hora Inicio'), hf: T.col('Hora Fin'), ti: T.col('Tiempo improductivo'), ae: T.col('Asistencias efectivas'),
     };
     for (const [k, n] of [['palmas', 'Palmas recorridas'], ['lote', 'Lote'], ['hi', 'Hora Inicio'], ['hf', 'Hora Fin']]) if (i[k] < 0) throw new Error(`Falta la columna ${n}.`);
@@ -188,7 +188,7 @@
       const sigla = MAYUS(valor(r, i.sigla));
       recs.push({
         cc, nombre: txt(valor(r, c.nombre)), fecha: f, sigla, palma: txt(valor(r, i.palma)) || CAT.palmaOTE[sigla] || '', lote: normLote(r[i.lote], valor(r, i.prog)), loteOrig: txt(r[i.lote]), prog: txt(valor(r, i.prog)),
-        inf1: num(valor(r, i.inf1)), palmas: num(r[i.palmas]) || 0, ha: num(valor(r, i.ha)) || 0,
+        inf1: num(valor(r, i.inf1)), inf2: num(valor(r, i.inf2)), palmas: num(r[i.palmas]) || 0, ha: num(valor(r, i.ha)) || 0,
         hi: segundos(r[i.hi]), hf: segundos(r[i.hf]), ti: segundos(valor(r, i.ti)) || 0, ae: num(valor(r, i.ae)) || 0, fila: T.fila0 + k,
       });
     });
@@ -218,6 +218,8 @@
         gn(o, 1, x.inf1 == null ? '' : general(x.inf1, 2)); gn(o, 2, f2(((x.hf ?? 0) - (x.hi ?? 0) - x.ti + repartoExacto) / 3600));
         gn(o, 3, f2(x.ae)); gn(o, 4, '0.00'); gn(o, 6, f2(x.ha));
         if (x.inf1 == null) o.UNITTYPEFORGENERICNUMBER1 = '';
+        // GN5: Inflorescencias 2da Aplicación (campo numérico libre del TXSTA)
+        gn(o, 5, x.inf2 == null ? '' : general(x.inf2, 2)); if (x.inf2 == null) o.UNITTYPEFORGENERICNUMBER5 = '';
         regs.push(o);
       });
     }
