@@ -2,6 +2,20 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
+<script>
+/* El link principal siempre abre la última versión: si el navegador trae una copia vieja en caché, se recarga sola. */
+(function () {
+  var V = '__VERSION__', u = new URL(location.href);
+  if (u.searchParams.has('v')) { u.searchParams.delete('v'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
+  if (V.indexOf('__') === 0) return;
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j || !j.version || j.version === V) return;
+    var k = 'traductor-recarga-' + j.version; if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, '1');
+    location.replace(location.pathname + '?v=' + encodeURIComponent(j.version) + location.hash);
+  }).catch(function () {});
+})();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TRADUCTOR DE LABORES DE CAMPO A SAP IM · Palmas de Tumaco</title>
 <meta name="claude:viewport-fit-sides" content="cover">
