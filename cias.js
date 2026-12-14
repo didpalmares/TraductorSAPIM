@@ -227,8 +227,8 @@
     return { regs, recs, obs, evento: 'ET_PALMAS_RECORRIDAS' };
   }
 
-  // OTE Cosecha: ET_RACIMOS. GN6 = peso promedio del PROGRAMA (archivo de pesos promedio)
-  const claveGN6 = p => MAYUS(programa(p));
+  // OTE Cosecha: ET_RACIMOS. GN6 = peso promedio por ZONA + PROGRAMA (archivo de pesos promedio, sin lote)
+  const claveGN6 = (z, p) => MAYUS(z) + '|' + MAYUS(programa(p));
   function oteCosecha(cia, aoa, maestro) {
     const T = tabla(aoa), obs = [], c = leerComun(T, obs, ['cc', 'fecha']);
     const i = {
@@ -248,8 +248,8 @@
       const pal = MAYUS(valor(r, i.palma)), palD = MAYUS(valor(r, i.palmaD)), palma = palD && palD !== '0' ? palD : MAYUS(CAT.palma[pal] || '');
       let g6 = 0;
       if (lote) {
-        const m = maestro && maestro.get(claveGN6(prog));
-        if (m == null) sinGN6.add(prog || '(sin programa)'); else g6 = m;
+        const m = maestro && maestro.get(claveGN6(zona, prog));
+        if (m == null) sinGN6.add(`${zona || '(sin zona)'} · ${prog || '(sin programa)'}`); else g6 = m;
       }
       const llave = `${prefijo(cia)}_${ymd(f)}_${cc}_${sub}_${lote}_1`, rac = Math.trunc(num(r[i.rac]) || 0), ae = num(valor(r, i.ae)) || 0;
       const prev = porLlave.get(llave);
@@ -269,25 +269,25 @@
       regs.push(o); recs.push({ cc, nombre: txt(valor(r, c.nombre)), fecha: f, sub, lote, zona, prog, racimos: num(r[i.rac]) || 0, gn6: g6 });
     });
     avisoLotes(cambios, obs);
-    if (sinGN6.size) obs.push(`${sinGN6.size} programa(s) sin peso promedio cargado (GN6 quedó en 0): ` + [...sinGN6].slice(0, 15).join('; ') + (sinGN6.size > 15 ? '…' : ''));
+    if (sinGN6.size) obs.push(`${sinGN6.size} combinación(es) zona · programa sin peso promedio cargado (GN6 quedó en 0): ` + [...sinGN6].slice(0, 15).join('; ') + (sinGN6.size > 15 ? '…' : ''));
     unicas(regs, obs);
     return { regs, recs, obs, evento: 'ET_RACIMOS', sinGN6: sinGN6.size };
   }
-  // Pesos promedio (GN6) de OTE Cosecha: columnas PROGRAMA y PESO PROMEDIO. Sin lote ni zona.
+  // Pesos promedio (GN6) de OTE Cosecha: columnas ZONA, PROGRAMA y PESO PROMEDIO. La llave es zona + programa (sin lote).
   function leerMaestroGN6(aoa) {
-    const MSG = 'El archivo de pesos promedio debe tener las columnas PROGRAMA y PESO PROMEDIO.';
+    const MSG = 'El archivo de pesos promedio debe tener las columnas ZONA, PROGRAMA y PESO PROMEDIO.';
     const hi = aoa.findIndex(r => r && r.some(v => N(v) === 'PROGRAMA'));
     if (hi < 0) throw new Error(MSG);
     const h = aoa[hi].map(N), ix = (...ns) => { for (const n of ns) { const i = h.indexOf(N(n)); if (i >= 0) return i; } return -1; };
-    const p = ix('Programa'), v = ix('Peso promedio', 'Peso', 'GN6', 'Valor', 'Factor');
-    if (p < 0 || v < 0) throw new Error(MSG);
+    const z = ix('Zona', 'Cod. Zona'), p = ix('Programa'), v = ix('Peso promedio', 'Peso', 'GN6', 'Valor', 'Factor');
+    if (z < 0 || p < 0 || v < 0) throw new Error(MSG);
     const m = new Map(), dif = new Set();
     for (const r of aoa.slice(hi + 1)) {
       if (!r || r[p] == null || txt(r[p]) === '') continue; const n = num(r[v]); if (n == null) continue;
-      const k = claveGN6(r[p]); if (m.has(k) && m.get(k) !== n) dif.add(k); else if (!m.has(k)) m.set(k, n);
+      const k = claveGN6(r[z], r[p]); if (m.has(k) && m.get(k) !== n) dif.add(k); else if (!m.has(k)) m.set(k, n);
     }
-    if (dif.size) throw new Error(`Estos programas aparecen con pesos distintos; deja un solo peso por programa: ${[...dif].join(', ')}.`);
-    if (!m.size) throw new Error('El archivo de pesos promedio no trae ningún programa con peso.');
+    if (dif.size) throw new Error(`Estas zona · programa aparecen con pesos distintos; deja un solo peso por zona y programa: ${[...dif].map(k => k.replace('|', ' · ')).join(', ')}.`);
+    if (!m.size) throw new Error('El archivo de pesos promedio no trae ninguna zona · programa con peso.');
     return m;
   }
 
