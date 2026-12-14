@@ -300,7 +300,8 @@
       if (!CAT.sanSub[sub] && !txt(valor(r, i.subD))) obs.push(`Fila ${T.fila0 + k}: sub labor ${sub} sin descripción.`);
       const grupo = MAYUS(valor(r, i.grupo)) || cat[1] || '', unidad = txt(valor(r, i.unidad)) || (CAT.sanSub[sub] ? cat[2] : '');
       const pal = MAYUS(valor(r, i.palma)), palD = txt(valor(r, i.palmaD));
-      const o = base(cia, `${prefijo(cia)}_${ymd(f)}_${cc}_${sub}_${lote}_1`, cc, f, 'ET_HECTARIAS');
+      // Sanidad STX: sin secuencia al final (una fila por persona, día, sub labor y lote) para no pasar de 40 caracteres
+      const o = base(cia, `${prefijo(cia)}_${ymd(f)}_${cc}_${sub}_${lote}`, cc, f, 'ET_HECTARIAS');
       Object.assign(o, {
         PRODUCTID: sub, VALUE: f2(num(r[i.cant]) || 0), UNITTYPEFORVALUE: 'QUANTITY', CHANNEL: 'SANITEX',
         GENERICATTRIBUTE1: lote, GENERICATTRIBUTE3: '12:00:00 a. m.', GENERICATTRIBUTE4: '12:00:00 a. m.',
