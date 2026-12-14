@@ -207,6 +207,9 @@
         else hueco += d;
       }
       const repartoExacto = hueco / lista.length, reparto = Math.floor(repartoExacto);
+      // Asistencia efectiva: la calcula el traductor. 1 ÷ registros de la persona en el día (2 decimales);
+      // el último registro toma el residuo para que el día sume exactamente 1.
+      const aeParte = Math.round(100 / lista.length) / 100, aeUltima = Math.round((1 - aeParte * (lista.length - 1)) * 100) / 100;
       lista.forEach((x, j) => {
         if (x.hi == null || x.hf == null) obs.push(`Fila ${x.fila}: sin hora de inicio o fin.`);
         const o = base(cia, `${prefijo(cia)}_${ymd(x.fecha)}_${x.cc}_${x.lote}_${j + 1}`, x.cc, x.fecha, 'ET_PALMAS_RECORRIDAS');
@@ -216,7 +219,7 @@
           GENERICATTRIBUTE18: f2(x.ha), GENERICATTRIBUTE20: tCorto(x.ti), GENERICATTRIBUTE21: tCorto(reparto),
         });
         gn(o, 1, x.inf1 == null ? '' : general(x.inf1, 2)); gn(o, 2, f2(((x.hf ?? 0) - (x.hi ?? 0) - x.ti + repartoExacto) / 3600));
-        gn(o, 3, f2(x.ae)); gn(o, 4, '0.00'); gn(o, 6, f2(x.ha));
+        gn(o, 3, f2(j === lista.length - 1 ? aeUltima : aeParte)); gn(o, 4, '0.00'); gn(o, 6, f2(x.ha));
         if (x.inf1 == null) o.UNITTYPEFORGENERICNUMBER1 = '';
         // GN5: Inflorescencias 2da Aplicación (campo numérico libre del TXSTA)
         gn(o, 5, x.inf2 == null ? '' : general(x.inf2, 2)); if (x.inf2 == null) o.UNITTYPEFORGENERICNUMBER5 = '';

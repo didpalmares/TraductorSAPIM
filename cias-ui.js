@@ -63,7 +63,7 @@
 
   /* ---------- Plantillas (solo códigos; las descripciones las pone el traductor) ---------- */
   const PLANT = {
-    aplicadores: [['Fecha', 'Cedula', 'Nombre', 'Sigla Tipo Palma', 'Lote', 'Programa', 'Inflorescencias 1ra Aplicación', 'Inflorescencias 2da Aplicación', 'Palmas recorridas', 'HA', 'Hora Inicio', 'Hora Fin', 'Tiempo improductivo', 'Asistencias efectivas']],
+    aplicadores: [['Fecha', 'Cedula', 'Nombre', 'Sigla Tipo Palma', 'Lote', 'Programa', 'Inflorescencias 1ra Aplicación', 'Inflorescencias 2da Aplicación', 'Palmas recorridas', 'HA', 'Hora Inicio', 'Hora Fin', 'Tiempo improductivo']],
     cosecha: [['Fecha', 'Cédula', 'Nombre Completo', 'Zona', 'Cod. Sub Labor', 'Lote', 'Programa', 'Temporada (A-ALTA / B-BAJA / M-MEDIA)', 'Cod. Tipo Palma', 'Racimos', 'Asistencias Efectivas (Decimal no mayor a 1)']],
     sanidad: [['Fecha', 'Cedula', 'Nombre', 'Código Tipo Palma', 'Código Grupo', 'Código Sub Labor', 'Lote', 'Programa', 'Cantidad', 'Unidad', 'Asistencias Efectivas (Decimal no mayor a 1)']],
     asistencia: [['Fecha', 'Cédula', 'Nombre', 'Cod. Criterio', 'Observación']],
@@ -78,7 +78,7 @@
     if (tipo === 'cuotas') n.push(['Cod. Tipo Quota', Object.keys(Cias.CAT.cuota).join(', ')], ['Valor', 'Porcentaje en decimal (1 = 100%) o pesos']);
     if (tipo === 'sanidad') n.push(['Código Sub Labor', Object.entries(Cias.CAT.sanSub).map(([k, v]) => `${k}=${v[0]}`).join(', ')], ['Grupo y Unidad', 'Opcionales: salen de la sub labor']);
     if (tipo === 'cosecha') n.push(['Cod. Sub Labor', Object.entries(Cias.CAT.cosSub).map(([k, v]) => `${k}=${v}`).join(', ')], ['GN6', 'Peso promedio por zona + programa (archivo de pesos promedio)']);
-    if (tipo === 'aplicadores') n.push(['Inflorescencias 1ra Aplicación', 'Va en GN1'], ['Inflorescencias 2da Aplicación', 'Va en GN5 (opcional)'], ['Sigla Tipo Palma', 'A=OxG Palma Adulta, J=OxG Palma Joven, G=Guineensis'], ['Horas', 'Formato hora de Excel']);
+    if (tipo === 'aplicadores') n.push(['Inflorescencias 1ra Aplicación', 'Va en GN1'], ['Inflorescencias 2da Aplicación', 'Va en GN5 (opcional)'], ['Asistencia efectiva', 'No va en el archivo: el traductor la calcula (1 ÷ registros de la persona en el día; el día suma 1)'], ['Sigla Tipo Palma', 'A=OxG Palma Adulta, J=OxG Palma Joven, G=Guineensis'], ['Horas', 'Formato hora de Excel']);
     if (tipo === 'maestro') n.push(['ZONA', 'Como viene en el cargue de cosecha'], ['PROGRAMA', 'Como viene en el cargue de cosecha (ej. 13Q, 7R-1, CLON)'], ['PESO PROMEDIO', 'Kg promedio por racimo; va en GN6. Un solo peso por zona y programa']);
     return n;
   }
