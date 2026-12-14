@@ -2184,9 +2184,9 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     XLSX.utils.book_append_sheet(wb, ws, 'Hoja1'); XLSX.utils.book_append_sheet(wb, wi, 'Instrucciones');
     return new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]);
   }
-  // Plantillas: AAAAMMDD (fecha de hoy)_LABOR; dentro de una labor, la estructura va después (p. ej. 20261213_APLICADORES_OTROS_DESTAJOS)
+  // Plantillas: AAAAMMDD (fecha de hoy)_PLANTILLA_LABOR; dentro de una labor, la estructura va después (p. ej. 20261213_APLICADORES_OTROS_DESTAJOS)
   const hoyYmd = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
-  const nombrePlantilla = extra => `${hoyYmd()}_${CTX_NOM[CTX]}${SUB !== 'principal' ? '_' + L().prefijo : ''}${extra ? '_' + extra : ''}.xlsx`;
+  const nombrePlantilla = extra => `${hoyYmd()}_PLANTILLA_${CTX_NOM[CTX]}${SUB !== 'principal' ? '_' + L().prefijo : ''}${extra ? '_' + extra : ''}.xlsx`;
   $('bPlantilla').onclick = () => guardar(nombrePlantilla(), xlsxPlantilla());
   $('bPlantillaAsis').onclick = () => guardar(nombrePlantilla('ASISTENCIA'), xlsxPlantilla(true));
   $('bXlsx').onclick = () => guardar(BASE + L().xlsx.nombre, xlsxNormalizado());
@@ -3053,7 +3053,7 @@ function plquCosecha(personas, ini, fin) {
       ['Reglas: valores redondeados a 2 decimales, unidad COP, periodo Semi-Month. Los valores en 0 no llevan línea. Una fila por persona; si una cédula se repite, se suman sus valores.']];
     const wi = XLSX.utils.aoa_to_sheet(ins); wi['!cols'] = [{ wch: 34 }, { wch: 60 }, { wch: 22 }];
     XLSX.utils.book_append_sheet(wb, wi, 'Instrucciones');
-    guardarC(`${(d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`)(new Date())}_COSECHA.xlsx`, new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
+    guardarC(`${(d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`)(new Date())}_PLANTILLA_COSECHA.xlsx`, new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
   };
 })();
 </script>
