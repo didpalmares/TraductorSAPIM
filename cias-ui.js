@@ -58,7 +58,7 @@
   function xlsx(nombreHoja, aoa, notas) {
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), nombreHoja);
     if (notas) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(notas), 'INSTRUCCIONES');
-    return new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]);
+    return window.blobPlantilla ? window.blobPlantilla(wb) : new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]);
   }
 
   /* ---------- Plantillas (solo códigos; las descripciones las pone el traductor) ---------- */

@@ -472,6 +472,64 @@ body:not([data-cia="TCO"]) .hero .pills { display: none; }
 <script src="config.js?v=__VERSION__"></script>
 <script type="module" src="app.js?v=__VERSION__"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>window.XLSX_BASE = window.XLSX;</script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" integrity="sha384-OUW9euuUyxyHcAhTqbhI+Iyb8LMssXt/cpz0yXhs9UWG2/R/uaWdakx/4cfww7Vb" crossorigin="anonymous"></script>
+<script>
+/* Plantillas con color por tipo de dato (igual en las tres compañías).
+   xlsx-js-style solo se usa para escribir plantillas; el resto sigue con la librería base. */
+window.XLSX_ESTILO = window.XLSX !== window.XLSX_BASE ? window.XLSX : null;
+window.XLSX = window.XLSX_BASE;
+(function () {
+  const GRUPOS = {
+    id:   ['2F3E4E', '18212B'],   // Identificación: fecha, cédula, nombre
+    ubi:  ['1F6B45', '0F3F27'],   // Ubicación y labor: lote, programa, zona, labor, códigos
+    cant: ['8A6A1F', '54400F'],   // Cantidades: inflorescencias, palmas, HA, racimos, valores
+    t:    ['3F5F7A', '233A4D'],   // Tiempos: horas de inicio/fin, tiempo improductivo
+    txt:  ['6B6B6B', '3F3F3F'],   // Texto o unidad: unidad, observación, concepto
+  };
+  const N = v => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+  function grupo(h) {
+    const t = N(h);
+    if (/^HORA\b|HORA (DE )?(INICIO|FIN)|TIEMPO|^(HI|HF|TI)$/.test(t)) return 't';
+    if (/^(FECHA|CEDULA|CC$|C\.C|DOCUMENTO|IDENTIFICACION|NOMBRE\b|NOMBRES|NOMBRE COMPLETO|LLAVE)/.test(t)) return 'id';
+    if (/UNIDAD|OBSERVACION|CONCEPTO|DESCRIPCION|^NOMB_/.test(t)) return 'txt';
+    if (/^CRITERIO|^COD|^CODIGO/.test(t)) return 'ubi';
+    if (/ANTESIS|BALON|APLICACION|PALMAS (VISITADAS|RECORRIDAS)|INFLORESCENCIA|PALMAS RECORRIDAS|^HA$|^HAS?\b|HECTAREA|RACIMO|CANTIDAD|VALOR|ASISTENCIAS? EFECTIVA|PESO|TOTAL|DESTAJO|BONIFICACION|ARRIENDO|DE?S?CUENTO|DOMINICAL|HOJAS|CICLO|HORAS|DIAS|JORNAL|METROS|KG|CUOTA|META/.test(t)) return 'cant';
+    return 'ubi';
+  }
+  const borde = { style: 'thin', color: { rgb: 'D9D9D9' } };
+  function pintarEncabezado(ws, fila) {
+    const XS = window.XLSX_ESTILO; if (!XS || !ws || !ws['!ref']) return;
+    const R = XS.utils.decode_range(ws['!ref']);
+    for (let c = R.s.c; c <= R.e.c; c++) {
+      const cel = ws[XS.utils.encode_cell({ r: fila, c })]; if (!cel || cel.v == null || cel.v === '') continue;
+      const [fondo, linea] = GRUPOS[grupo(cel.v)];
+      cel.s = { font: { bold: true, color: { rgb: 'FFFFFF' }, name: 'Calibri', sz: 11 }, fill: { patternType: 'solid', fgColor: { rgb: fondo } },
+        alignment: { vertical: 'center', horizontal: 'center', wrapText: true },
+        border: { top: borde, left: { style: 'thin', color: { rgb: 'FFFFFF' } }, right: { style: 'thin', color: { rgb: 'FFFFFF' } }, bottom: { style: 'thick', color: { rgb: linea } } } };
+    }
+    const rows = ws['!rows'] || []; rows[fila] = { hpt: 32 }; ws['!rows'] = rows;
+  }
+  // Hojas de instrucciones: la fila de títulos de la tabla (COLUMNA / Columna) va en gris oscuro
+  function pintarInstrucciones(ws) {
+    const XS = window.XLSX_ESTILO; if (!XS || !ws || !ws['!ref']) return;
+    const R = XS.utils.decode_range(ws['!ref']);
+    const t0 = ws[XS.utils.encode_cell({ r: 0, c: 0 })]; if (t0) t0.s = { font: { bold: true, sz: 13, color: { rgb: '2F3E4E' } } };
+    for (let r = R.s.r; r <= R.e.r; r++) {
+      const a = ws[XS.utils.encode_cell({ r, c: 0 })]; if (!a || !/^(COLUMNA|CRITERIO)$/.test(N(a.v))) continue;
+      for (let c = R.s.c; c <= R.e.c; c++) { const cel = ws[XS.utils.encode_cell({ r, c })]; if (cel && cel.v !== '' && cel.v != null) cel.s = { font: { bold: true, color: { rgb: 'FFFFFF' } }, fill: { patternType: 'solid', fgColor: { rgb: '6B6B6B' } }, border: { bottom: { style: 'thick', color: { rgb: '3F3F3F' } } } }; }
+    }
+  }
+  // Escribe la plantilla: la primera hoja lleva el encabezado de colores en la fila 1
+  window.blobPlantilla = function (wb) {
+    const XS = window.XLSX_ESTILO;
+    if (!XS) return new Blob([window.XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]);
+    wb.SheetNames.forEach((n, i) => { const ws = wb.Sheets[n]; if (i === 0) pintarEncabezado(ws, 0); else if (/INSTRUC/i.test(n)) pintarInstrucciones(ws); });
+    return new Blob([XS.write(wb, { type: 'array', bookType: 'xlsx', cellStyles: true })]);
+  };
+  window.grupoColumna = grupo;
+})();
+</script>
 <script src="cias.js?v=__VERSION__"></script>
 <script>
 /* ===== Núcleo de normalización (port fiel de normalizar.py + exportar_sap.py + cuotas_sap.py) ===== */
@@ -2244,7 +2302,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     wi['!cols'] = [30, 30, 70, 22].map(w => ({ wch: w }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Hoja1'); XLSX.utils.book_append_sheet(wb, wi, 'Instrucciones');
-    return new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]);
+    return blobPlantilla(wb);
   }
   // Plantillas: AAAAMMDD (fecha de hoy)_PLANTILLA_LABOR; dentro de una labor, la estructura va después (p. ej. 20261213_APLICADORES_OTROS_DESTAJOS)
   const hoyYmd = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
@@ -2490,7 +2548,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     const ws = XLSX.utils.aoa_to_sheet([['LOTE', 'HOJAS POR PALMA', 'CICLO'], ...[...HPP_MANT.entries()].map(([l, h]) => [l, h, CICLO_MANT.get(l) ?? null])]);
     ws['!cols'] = [{ wch: 10 }, { wch: 18 }, { wch: 10 }];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Hoja1');
-    guardar(nombrePlantilla('HOJAS_POR_PALMA'), new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
+    guardar(nombrePlantilla('HOJAS_POR_PALMA'), blobPlantilla(wb));
   };
   function pintarCruce() {
     const el = $('cruceInfo'), x = RES && RES.cruce, pv = RES && RES.pivote, hp = RES && RES.hpp;
@@ -2866,7 +2924,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
       ['Cada día crea un DPN con VALUE 1, unidad DIAS (GA8) y el criterio en GA9. SAP multiplica por el valor del día de la LT.']]);
     wi['!cols'] = [18, 14, 80, 18].map(w => ({ wch: w }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Hoja1'); XLSX.utils.book_append_sheet(wb, wi, 'Instrucciones');
-    guardar(nombrePlantilla('ASISTENCIA'), new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
+    guardar(nombrePlantilla('ASISTENCIA'), blobPlantilla(wb));
   };
   $('adLabor').addEventListener('change', () => { if (ASISDPN_HOJAS) { recalcAsisDPN(); procesar(); } });
   $('bAdClear').onclick = () => { ASISDPN_HOJAS = null; ASISDPN_NOMBRE = ''; recalcAsisDPN(); procesar(); };
@@ -3115,7 +3173,7 @@ function plquCosecha(personas, ini, fin) {
       ['Reglas: valores redondeados a 2 decimales, unidad COP, periodo Semi-Month. Los valores en 0 no llevan línea. Una fila por persona; si una cédula se repite, se suman sus valores.']];
     const wi = XLSX.utils.aoa_to_sheet(ins); wi['!cols'] = [{ wch: 34 }, { wch: 60 }, { wch: 22 }];
     XLSX.utils.book_append_sheet(wb, wi, 'Instrucciones');
-    guardarC(`${(d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`)(new Date())}_PLANTILLA_COSECHA.xlsx`, new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
+    guardarC(`${(d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`)(new Date())}_PLANTILLA_COSECHA.xlsx`, blobPlantilla(wb));
   };
 })();
 </script>
