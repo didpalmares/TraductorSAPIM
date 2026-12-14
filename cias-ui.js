@@ -83,7 +83,7 @@
   /* ---------- Maestro GN6 (se guarda en este navegador) ---------- */
   function maestro() {
     if (EST.maestroGN6) return EST.maestroGN6;
-    try { const g = JSON.parse(localStorage.getItem('traductor-maestro-gn6-OTE') || 'null'); if (g) { EST.maestroGN6 = new Map(g.datos); EST.maestroNombre = g.nombre; } } catch (e) {}
+    try { const g = JSON.parse(localStorage.getItem('traductor-maestro-gn6-OTE-v2') || 'null'); if (g) { EST.maestroGN6 = new Map(g.datos); EST.maestroNombre = g.nombre; } } catch (e) {}
     return EST.maestroGN6 || null;
   }
 
@@ -123,7 +123,7 @@
       const aoa = await leer(file);
       if (tipo === 'maestro') {
         const m = Cias.leerMaestroGN6(aoa); EST.maestroGN6 = m; EST.maestroNombre = file.name;
-        try { localStorage.setItem('traductor-maestro-gn6-OTE', JSON.stringify({ nombre: file.name, datos: [...m] })); } catch (e) {}
+        try { localStorage.setItem('traductor-maestro-gn6-OTE-v2', JSON.stringify({ nombre: file.name, datos: [...m] })); } catch (e) {}
         if (s.archivos && s.archivos.labor) await cargar('labor', s.archivos.labor);
         pintar(); return;
       }

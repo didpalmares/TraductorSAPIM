@@ -74,6 +74,18 @@
   const f2 = v => xlRound(Number(v) || 0, 2).toFixed(2);
   const sinAcento = s => String(s).normalize('NFD').replace(/([AEIOUaeiou])[\u0300-\u036f]/g, '$1').normalize('NFC');
   const PROGRAMA = { CLONES: 'CLON' };
+  /* Lote en OTE y STX: PROGRAMA-LOTE con el lote en dos dígitos (lote 1 del programa 15 = 15-01).
+     Acepta 15-1, 15 - 1, 15_1 o solo 1 (con el programa de la fila). Lo que no es número (V1, vivero) queda igual. */
+  function normLote(lote, prog) {
+    const t = txt(lote).toUpperCase().replace(/\s+/g, ''); if (!t) return '';
+    let m = t.match(/^(\d+)[-_.](\d+)$/);
+    if (m) return `${Number(m[1])}-${p2(Number(m[2]))}`;
+    m = t.match(/^\d+$/); const pn = txt(prog).match(/^\d+/);
+    if (m && pn) return `${Number(pn[0])}-${p2(Number(t))}`;
+    return t;
+  }
+  function contarLotes(antes, despues, cambios) { if (antes && antes.toUpperCase() !== despues) cambios.set(antes, despues); }
+  const avisoLotes = (cambios, obs) => { if (cambios.size) obs.push(`${cambios.size} lotes se escribieron como PROGRAMA-LOTE de dos dígitos, p. ej. ` + [...cambios].slice(0, 6).map(([a, b]) => `${a} → ${b}`).join(', ') + '.'); };
   const programa = v => { const t = txt(v); return PROGRAMA[t.toUpperCase()] || t; };
   // Domingos y festivos de Colombia (Ley Emiliani): marcan GENERICBOOLEAN2 en la asistencia pagada
   function pascua(y) { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451); return Date.UTC(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1); }
@@ -175,11 +187,12 @@
       if (!cc || f == null) { obs.push(`Fila ${T.fila0 + k}: sin cédula o fecha; no se cargó.`); return; }
       const sigla = MAYUS(valor(r, i.sigla));
       recs.push({
-        cc, nombre: txt(valor(r, c.nombre)), fecha: f, sigla, palma: txt(valor(r, i.palma)) || CAT.palmaOTE[sigla] || '', lote: txt(r[i.lote]), prog: txt(valor(r, i.prog)),
+        cc, nombre: txt(valor(r, c.nombre)), fecha: f, sigla, palma: txt(valor(r, i.palma)) || CAT.palmaOTE[sigla] || '', lote: normLote(r[i.lote], valor(r, i.prog)), loteOrig: txt(r[i.lote]), prog: txt(valor(r, i.prog)),
         inf1: num(valor(r, i.inf1)), palmas: num(r[i.palmas]) || 0, ha: num(valor(r, i.ha)) || 0,
         hi: segundos(r[i.hi]), hf: segundos(r[i.hf]), ti: segundos(valor(r, i.ti)) || 0, ae: num(valor(r, i.ae)) || 0, fila: T.fila0 + k,
       });
     });
+    const cambiosA = new Map(); for (const x of recs) contarLotes(x.loteOrig, x.lote, cambiosA); avisoLotes(cambiosA, obs);
     // Por persona y día: secuencia por hora de inicio y el tiempo entre lotes se reparte por igual (GA21)
     const dias = new Map();
     for (const x of recs) { const k = x.cc + '|' + x.fecha; if (!dias.has(k)) dias.set(k, []); dias.get(k).push(x); }
@@ -223,11 +236,11 @@
       ae: T.col('Asistencias Efectivas (Decimal no mayor a 1)', 'Asistencias Efectivas'),
     };
     for (const [k, n] of [['sub', 'Cod. Sub Labor'], ['rac', 'Racimos'], ['zona', 'Zona']]) if (i[k] < 0) throw new Error(`Falta la columna ${n}.`);
-    const regs = [], recs = [], sinGN6 = new Set(), porLlave = new Map();
+    const regs = [], recs = [], sinGN6 = new Set(), porLlave = new Map(), cambios = new Map();
     T.filas.forEach((r, k) => {
       const cc = num(r[c.cc]), f = fecha(r[c.fecha]);
       if (!cc || f == null) { obs.push(`Fila ${T.fila0 + k}: sin cédula o fecha; no se cargó.`); return; }
-      const sub = MAYUS(r[i.sub]), lote = txt(valor(r, i.lote)), zona = txt(valor(r, i.zona));
+      const sub = MAYUS(r[i.sub]), loteO = txt(valor(r, i.lote)), lote = normLote(loteO, valor(r, i.prog)), zona = txt(valor(r, i.zona)); contarLotes(loteO, lote, cambios);
       const progN = valor(r, i.prog), prog = progN === 0 || progN === '0' || !lote ? '' : programa(progN);
       const grupo = MAYUS(valor(r, i.grupo)) || 'COS', grupoD = MAYUS(valor(r, i.grupoD)) || 'COSECHA';
       const pal = MAYUS(valor(r, i.palma)), palD = MAYUS(valor(r, i.palmaD)), palma = palD && palD !== '0' ? palD : MAYUS(CAT.palma[pal] || '');
@@ -253,6 +266,7 @@
       gn(o, 2, '0.00'); gn(o, 3, f2(ae)); gn(o, 5, '0.00'); porLlave.set(llave, { o, rac, ae }); gn(o, 6, pyFixed(g6, 4));
       regs.push(o); recs.push({ cc, nombre: txt(valor(r, c.nombre)), fecha: f, sub, lote, zona, prog, racimos: num(r[i.rac]) || 0, gn6: g6 });
     });
+    avisoLotes(cambios, obs);
     if (sinGN6.size) obs.push(`${sinGN6.size} combinaciones zona · programa · lote sin valor en el maestro (GN6 quedó en 0): ` + [...sinGN6].slice(0, 15).join('; ') + (sinGN6.size > 15 ? '…' : ''));
     unicas(regs, obs);
     return { regs, recs, obs, evento: 'ET_RACIMOS', sinGN6: sinGN6.size };
@@ -265,7 +279,7 @@
     const z = ix('Zona'), p = ix('Programa'), l = ix('Lote'), v = ix('GN6', 'Valor', 'Peso', 'Peso promedio', 'Factor');
     if (z < 0 || p < 0 || v < 0) throw new Error('El maestro debe tener las columnas ZONA, PROGRAMA, LOTE y GN6.');
     const m = new Map();
-    for (const r of aoa.slice(hi + 1)) { if (!r || r[l] == null || r[l] === '') continue; const n = num(r[v]); if (n != null) m.set(claveGN6(r[z], r[p], r[l]), n); }
+    for (const r of aoa.slice(hi + 1)) { if (!r || r[l] == null || r[l] === '') continue; const n = num(r[v]); if (n != null) m.set(claveGN6(r[z], programa(r[p]), normLote(r[l], r[p])), n); }
     return m;
   }
 
@@ -278,11 +292,11 @@
       ae: T.col('Asistencias Efectivas (Decimal no mayor a 1)', 'Asistencias Efectivas'),
     };
     for (const [k, n] of [['sub', 'Código Sub Labor'], ['cant', 'Cantidad']]) if (i[k] < 0) throw new Error(`Falta la columna ${n}.`);
-    const regs = [], recs = [];
+    const regs = [], recs = [], cambios = new Map();
     T.filas.forEach((r, k) => {
       const cc = num(r[c.cc]), f = fecha(r[c.fecha]);
       if (!cc || f == null) { obs.push(`Fila ${T.fila0 + k}: sin cédula o fecha; no se cargó.`); return; }
-      const sub = txt(r[i.sub]).toUpperCase(), cat = CAT.sanSub[sub] || [], lote = MAYUS(valor(r, i.lote));
+      const sub = txt(r[i.sub]).toUpperCase(), cat = CAT.sanSub[sub] || [], loteO = txt(valor(r, i.lote)), lote = normLote(loteO, valor(r, i.prog)); contarLotes(loteO, lote, cambios);
       if (!CAT.sanSub[sub] && !txt(valor(r, i.subD))) obs.push(`Fila ${T.fila0 + k}: sub labor ${sub} sin descripción.`);
       const grupo = MAYUS(valor(r, i.grupo)) || cat[1] || '', unidad = txt(valor(r, i.unidad)) || (CAT.sanSub[sub] ? cat[2] : '');
       const pal = MAYUS(valor(r, i.palma)), palD = txt(valor(r, i.palmaD));
@@ -298,6 +312,7 @@
       gn(o, 2, '0.00'); gn(o, 3, f2(num(valor(r, i.ae)) || 0));
       regs.push(o); recs.push({ cc, nombre: txt(valor(r, c.nombre)), fecha: f, sub, lote, cantidad: num(r[i.cant]) || 0 });
     });
+    avisoLotes(cambios, obs);
     unicas(regs, obs);
     return { regs, recs, obs, evento: 'ET_HECTARIAS' };
   }
@@ -331,5 +346,5 @@
   }
 
   G.CIAS = CIAS;
-  G.Cias = { CIAS, CAT, cuotasDe, prefijo, asistencia, otros, oteAplicadores, oteCosecha, leerMaestroGN6, stxSanidad, cuotas, plquCuotas, salida, unidadCuota, claveGN6 };
+  G.Cias = { normLote, CIAS, CAT, cuotasDe, prefijo, asistencia, otros, oteAplicadores, oteCosecha, leerMaestroGN6, stxSanidad, cuotas, plquCuotas, salida, unidadCuota, claveGN6 };
 })(typeof window !== 'undefined' ? window : globalThis);
