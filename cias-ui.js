@@ -33,6 +33,7 @@
     const img = document.querySelector('.topbar .in > img');
     if (img) { if (!logoTCO) logoTCO = img.src; img.src = c === 'TCO' ? logoTCO : LOGOS[c]; img.alt = CIAS[c].nombre; }
     const sello = document.querySelector('.topbar .sello > span'); if (sello) sello.textContent = `IM · Incentive Management · ${CIAS[c].bu}`;
+    const pieLogo = document.querySelector('footer.pie > img'); if (pieLogo && LOGOS.GRUPO) { pieLogo.src = LOGOS.GRUPO; pieLogo.alt = 'Palmares'; } // pie: logo del grupo en las tres compañías
     const pie = document.querySelector('footer.pie > div'); if (pie) pie.firstChild.textContent = pie.firstChild.textContent.replace(/^[^·]+·/, CIAS[c].nombre + ' ·');
     document.title = `TRADUCTOR DE LABORES DE CAMPO A SAP IM · ${CIAS[c].nombre}`;
     [...$('ciaSel').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.c === c));
