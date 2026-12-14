@@ -2184,8 +2184,11 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     XLSX.utils.book_append_sheet(wb, ws, 'Hoja1'); XLSX.utils.book_append_sheet(wb, wi, 'Instrucciones');
     return new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]);
   }
-  $('bPlantilla').onclick = () => guardar(`Plantilla_${L().nombre}_DataCruda.xlsx`, xlsxPlantilla());
-  $('bPlantillaAsis').onclick = () => guardar(`Plantilla_${L().nombre}_Asistencia.xlsx`, xlsxPlantilla(true));
+  // Plantillas: AAAAMMDD (fecha de hoy)_LABOR; dentro de una labor, la estructura va después (p. ej. 20261213_APLICADORES_OTROS_DESTAJOS)
+  const hoyYmd = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
+  const nombrePlantilla = extra => `${hoyYmd()}_${CTX_NOM[CTX]}${SUB !== 'principal' ? '_' + L().prefijo : ''}${extra ? '_' + extra : ''}.xlsx`;
+  $('bPlantilla').onclick = () => guardar(nombrePlantilla(), xlsxPlantilla());
+  $('bPlantillaAsis').onclick = () => guardar(nombrePlantilla('ASISTENCIA'), xlsxPlantilla(true));
   $('bXlsx').onclick = () => guardar(BASE + L().xlsx.nombre, xlsxNormalizado());
   // Un solo botón (todas las labores): descarga el TXSTA (transacciones) y el TXTA (asignaciones) de la misma corrida
   $('bSta').onclick = async () => {
@@ -2425,7 +2428,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     const ws = XLSX.utils.aoa_to_sheet([['LOTE', 'HOJAS POR PALMA', 'CICLO'], ...[...HPP_MANT.entries()].map(([l, h]) => [l, h, CICLO_MANT.get(l) ?? null])]);
     ws['!cols'] = [{ wch: 10 }, { wch: 18 }, { wch: 10 }];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Hoja1');
-    guardar('Plantilla_Mantenimiento_HojasPorPalma.xlsx', new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
+    guardar(nombrePlantilla('HOJAS_POR_PALMA'), new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
   };
   function pintarCruce() {
     const el = $('cruceInfo'), x = RES && RES.cruce, pv = RES && RES.pivote, hp = RES && RES.hpp;
@@ -2801,7 +2804,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
       ['Cada día crea un DPN con VALUE 1, unidad DIAS (GA8) y el criterio en GA9. SAP multiplica por el valor del día de la LT.']]);
     wi['!cols'] = [18, 14, 80, 18].map(w => ({ wch: w }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Hoja1'); XLSX.utils.book_append_sheet(wb, wi, 'Instrucciones');
-    guardar('Plantilla_OtrosDestajos_Asistencia.xlsx', new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
+    guardar(nombrePlantilla('ASISTENCIA'), new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
   };
   $('adLabor').addEventListener('change', () => { if (ASISDPN_HOJAS) { recalcAsisDPN(); procesar(); } });
   $('bAdClear').onclick = () => { ASISDPN_HOJAS = null; ASISDPN_NOMBRE = ''; recalcAsisDPN(); procesar(); };
@@ -3050,7 +3053,7 @@ function plquCosecha(personas, ini, fin) {
       ['Reglas: valores redondeados a 2 decimales, unidad COP, periodo Semi-Month. Los valores en 0 no llevan línea. Una fila por persona; si una cédula se repite, se suman sus valores.']];
     const wi = XLSX.utils.aoa_to_sheet(ins); wi['!cols'] = [{ wch: 34 }, { wch: 60 }, { wch: 22 }];
     XLSX.utils.book_append_sheet(wb, wi, 'Instrucciones');
-    guardarC('Plantilla_Cosecha_Cuotas.xlsx', new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
+    guardarC(`${(d => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`)(new Date())}_COSECHA.xlsx`, new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })]));
   };
 })();
 </script>
