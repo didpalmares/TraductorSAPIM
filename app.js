@@ -125,12 +125,13 @@ function pantallaLogin(modo = 'entrar', msg = '') {
     ${modo !== 'olvido' ? `<label for="nbPass">Contraseña</label><input id="nbPass" type="password" autocomplete="${modo === 'nueva' ? 'new-password' : 'current-password'}" minlength="8" required>` : ''}
     ${modo === 'nueva' ? `<label for="nbPass2">Repite la contraseña</label><input id="nbPass2" type="password" autocomplete="new-password" minlength="8" required>` : ''}
     <button type="submit">${modo === 'entrar' ? 'Ingresar' : modo === 'olvido' ? 'Enviar enlace' : 'Guardar contraseña'}</button>
-    ${modo === 'entrar' ? `<button type="button" class="lnk" id="nbOlvido">¿Olvidaste tu contraseña?</button>` : modo === 'olvido' ? `<button type="button" class="lnk" id="nbVolver">Volver</button>` : ''}
+    ${modo === 'entrar' ? `<button type="button" class="lnk" id="nbOlvido">¿Olvidaste tu contraseña?</button>` : modo === 'olvido' ? `<button type="button" class="lnk" id="nbVolver">Volver</button>` : USUARIO ? `<button type="button" class="lnk" id="nbCancelar">Cancelar</button>` : ''}
     <div class="err" id="nbErr">${esc(msg)}</div>
     <div class="lg-sec">🔒 Acceso solo para colaboradores autorizados</div></form></main></div>`);
   const f = $('nbLogin').querySelector('form'), err = $('nbErr');
   $('nbOlvido') && ($('nbOlvido').onclick = () => pantallaLogin('olvido'));
   $('nbVolver') && ($('nbVolver').onclick = () => pantallaLogin('entrar'));
+  $('nbCancelar') && ($('nbCancelar').onclick = () => $('nbLogin').remove());
   f.onsubmit = async e => {
     e.preventDefault(); err.textContent = 'Un momento…'; err.style.color = '#475569';
     const fallo = m => { err.textContent = m; err.style.color = '#b91c1c'; };
@@ -178,8 +179,9 @@ async function entrar(user) {
   await cargarCompanias(user);
   if (hashTipo === 'invite' || hashTipo === 'recovery') pantallaLogin('nueva'); else $('nbLogin')?.remove();
   $('nbBar')?.remove();
-  document.body.insertAdjacentHTML('afterbegin', `<div id="nbBar"><span class="estado" id="nbEstado">Conectado</span><span>👤 ${esc(user.email)}</span><button type="button" id="nbBHist">🕘 Histórico</button><button type="button" id="nbSalir">Salir</button></div>`);
+  document.body.insertAdjacentHTML('afterbegin', `<div id="nbBar"><span class="estado" id="nbEstado">Conectado</span><span>👤 ${esc(user.email)}</span><button type="button" id="nbBHist">🕘 Histórico</button><button type="button" id="nbPassB" title="Crear o cambiar tu contraseña">🔑 Contraseña</button><button type="button" id="nbSalir">Salir</button></div>`);
   $('nbSalir').onclick = () => sb.auth.signOut();
+  $('nbPassB').onclick = () => pantallaLogin('nueva'); // quien entró con el enlace del correo crea aquí su contraseña
   $('nbBHist').onclick = () => abrirHistorico();
   await listoNormalizador();
   await cargarPendientes(true);
