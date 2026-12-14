@@ -32,6 +32,11 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 #nbLogin .lg-main{display:flex;align-items:center;justify-content:center;padding:32px 20px}
 #nbLogin form{background:#fff;border-radius:18px;padding:34px 32px;width:100%;max-width:400px;box-shadow:0 24px 60px rgba(15,59,46,.14);border:1px solid #e3ece7}
 #nbLogin .lg-brand .x{font-size:22px;color:#a7e3c4;font-weight:300}#nbLogin .lg-brand .sap img{height:34px}
+#nbLogin .lg-brand .chip.grupo{border-radius:50%;padding:6px}#nbLogin .lg-brand .chip.grupo img{height:64px}
+#nbLogin .lg-cias{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 20px}
+#nbLogin .lg-cia{background:#fff;border-radius:14px;padding:10px 14px 8px;display:grid;justify-items:center;gap:4px;box-shadow:0 8px 24px rgba(0,0,0,.18);min-width:104px}
+#nbLogin .lg-cia img{height:44px;max-width:120px;object-fit:contain;display:block}
+#nbLogin .lg-cia span{font-size:11px;font-weight:700;letter-spacing:.06em;color:#334155}
 #nbLogin .lg-minis{display:none;align-items:center;justify-content:center;gap:16px;margin-bottom:16px}#nbLogin .lg-mini{height:38px}
 #nbLogin h2{margin:0 0 6px;font-size:23px;color:#0f3b2e;font-weight:800}#nbLogin p{margin:0 0 20px;color:#5b6b64;font-size:13.5px}
 #nbLogin label{display:block;font-size:12px;font-weight:700;margin:12px 0 5px;color:#2f3e38}
@@ -91,27 +96,30 @@ function pantallaLogin(modo = 'entrar', msg = '') {
   $('nbLogin')?.remove();
   const titulos = { entrar: ['Ingresar', 'TRADUCTOR DE LABORES DE CAMPO A SAP IM. Ingresa con tu correo y contraseña de colaborador.'], olvido: ['Recuperar contraseña', 'Te enviamos un enlace a tu correo para crear una contraseña nueva.'], nueva: ['Crea tu contraseña', 'Escribe la contraseña con la que vas a ingresar.'] };
   const [t, s] = titulos[modo];
-  const logo = document.querySelector('img[alt="Palmas de Tumaco"]')?.src || '';
+  const LG = window.LOGOS_CIAS || {};
+  const logo = LG.GRUPO || LG.TCO || document.querySelector('img[alt="Palmas de Tumaco"]')?.src || '';
+  const cias = [['TCO', 'Palmas de Tumaco', '72'], ['OTE', 'Palmar del Oriente', '71'], ['STX', 'Sanitex', '70']].filter(c => LG[c[0]]);
   const logoSap = document.querySelector('img[alt="SAP"]')?.src || '';
   const palma = `<svg class="palm" viewBox="0 0 400 420" aria-hidden="true"><g fill="#fff"><path d="M196 420c4-110 2-190 10-250h10c6 60 4 140 8 250z"/><path d="M210 170c-40-60-110-80-180-60 70-10 130 20 170 70zM212 168c30-70 100-110 180-100-80 0-140 40-170 105zM208 172c-60-20-130 10-170 70 50-50 110-70 166-60zM214 170c60-30 130-10 176 50-56-40-116-56-172-40zM210 166c-10-60-50-110-100-130 40 30 70 80 90 135zM212 166c20-60 70-100 130-110-50 20-95 60-120 115z"/></g></svg>`;
   document.body.insertAdjacentHTML('beforeend', `<div id="nbLogin">
     <aside class="lg-side">${palma}
-      <div class="lg-brand">${logo ? `<div class="chip"><img src="${logo}" alt="Palmas de Tumaco"></div>` : ''}${logoSap ? `<span class="x">×</span><div class="chip sap"><img src="${logoSap}" alt="SAP"></div>` : ''}</div>
+      <div class="lg-brand">${logo ? `<div class="chip grupo"><img src="${logo}" alt="Grupo empresarial"></div>` : ''}${logoSap ? `<span class="x">×</span><div class="chip sap"><img src="${logoSap}" alt="SAP"></div>` : ''}</div>
       <div class="lg-hero">
-        <div class="lg-kicker">Palmas de Tumaco · TCO6</div>
+        <div class="lg-kicker">Palmas de Tumaco · Palmar del Oriente · Sanitex</div>
         <h1>TRADUCTOR DE LABORES DE CAMPO A SAP IM</h1>
         <p>Sube el cargue de campo, valida y obtén en segundos el normalizado, los TXSTA/TXTA y el PLQU listos para SAP.</p>
+        ${cias.length ? `<div class="lg-cias">${cias.map(([c, n, k]) => `<div class="lg-cia"><img src="${LG[c]}" alt="${n}"><span>${c} · ${k}</span></div>`).join('')}</div>` : ''}
         <div class="lg-labs"><span>Aplicadores</span><span>Mantenimiento</span><span>Sanidad</span><span>Otros destajos</span><span>Cosecha</span></div>
         <div class="lg-feat">
-          <div><b>Valida</b><small>Horas, traslapes, lotes y llaves 72_2</small></div>
+          <div><b>Valida</b><small>Horas, traslapes, lotes y llaves por compañía</small></div>
           <div><b>Exporta</b><small>TXSTA, TXTA y PLQU con formato SAP</small></div>
           <div><b>Histórico</b><small>Edita o retoma cualquier registro</small></div>
         </div>
       </div>
-      <div class="lg-foot">Palmas de Tumaco · Ingeniería de Datos</div>
+      <div class="lg-foot">Ingeniería de Datos · TCO 72 · OTE 71 · STX 70</div>
     </aside>
     <main class="lg-main"><form autocomplete="on">
-    <div class="lg-minis">${logo ? `<img class="lg-mini" src="${logo}" alt="Palmas de Tumaco">` : ''}${logoSap ? `<img class="lg-mini" src="${logoSap}" alt="SAP">` : ''}</div>
+    <div class="lg-minis">${logo ? `<img class="lg-mini" src="${logo}" alt="Grupo empresarial">` : ''}${logoSap ? `<img class="lg-mini" src="${logoSap}" alt="SAP">` : ''}</div>
     <h2>${t}</h2><p>${s}</p>
     ${modo !== 'nueva' ? `<label for="nbEmail">Correo</label><input id="nbEmail" type="email" autocomplete="username" required>` : ''}
     ${modo !== 'olvido' ? `<label for="nbPass">Contraseña</label><input id="nbPass" type="password" autocomplete="${modo === 'nueva' ? 'new-password' : 'current-password'}" minlength="8" required>` : ''}
