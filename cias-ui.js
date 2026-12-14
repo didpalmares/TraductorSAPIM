@@ -69,7 +69,7 @@
     asistencia: [['Fecha', 'Cédula', 'Nombre', 'Cod. Criterio', 'Observación']],
     otros: [['Fecha', 'Cédula', 'Nombre', 'Valor', 'Concepto', 'Cod. Tipo']],
     cuotas: [['Fecha', 'Cédula', 'Nombre', 'Cod. Tipo Quota', 'Valor']],
-    maestro: [['ZONA', 'PROGRAMA', 'LOTE', 'GN6']],
+    maestro: [['PROGRAMA', 'PESO PROMEDIO']],
   };
   function notas(tipo) {
     const n = [['Columna', 'Qué va'], ['Fecha', 'dd/mm/aaaa'], ['Cédula', 'Sin puntos']];
@@ -77,16 +77,16 @@
     if (tipo === 'otros') n.push(['Fecha', 'Opcional: si va vacía se usa el último día de la quincena'], ['Cod. Tipo', 'DPN si va vacío']);
     if (tipo === 'cuotas') n.push(['Cod. Tipo Quota', Object.keys(Cias.CAT.cuota).join(', ')], ['Valor', 'Porcentaje en decimal (1 = 100%) o pesos']);
     if (tipo === 'sanidad') n.push(['Código Sub Labor', Object.entries(Cias.CAT.sanSub).map(([k, v]) => `${k}=${v[0]}`).join(', ')], ['Grupo y Unidad', 'Opcionales: salen de la sub labor']);
-    if (tipo === 'cosecha') n.push(['Cod. Sub Labor', Object.entries(Cias.CAT.cosSub).map(([k, v]) => `${k}=${v}`).join(', ')], ['GN6', 'Sale del maestro ZONA + PROGRAMA + LOTE']);
+    if (tipo === 'cosecha') n.push(['Cod. Sub Labor', Object.entries(Cias.CAT.cosSub).map(([k, v]) => `${k}=${v}`).join(', ')], ['GN6', 'Peso promedio del programa (archivo de pesos promedio)']);
     if (tipo === 'aplicadores') n.push(['Sigla Tipo Palma', 'A=OxG Palma Adulta, J=OxG Palma Joven, G=Guineensis'], ['Horas', 'Formato hora de Excel']);
-    if (tipo === 'maestro') n.push(['GN6', 'Valor por zona, programa y lote para la Cosecha de OTE']);
+    if (tipo === 'maestro') n.push(['PROGRAMA', 'Como viene en el cargue de cosecha (ej. 13Q, 7R-1, CLON)'], ['PESO PROMEDIO', 'Kg promedio por racimo; va en GN6. Un solo peso por programa']);
     return n;
   }
 
   /* ---------- Maestro GN6 (se guarda en este navegador) ---------- */
   function maestro() {
     if (EST.maestroGN6) return EST.maestroGN6;
-    try { const g = JSON.parse(localStorage.getItem('traductor-maestro-gn6-OTE-v2') || 'null'); if (g) { EST.maestroGN6 = new Map(g.datos); EST.maestroNombre = g.nombre; } } catch (e) {}
+    try { const g = JSON.parse(localStorage.getItem('traductor-pesos-promedio-OTE-v3') || 'null'); if (g) { EST.maestroGN6 = new Map(g.datos); EST.maestroNombre = g.nombre; } } catch (e) {}
     return EST.maestroGN6 || null;
   }
 
@@ -125,8 +125,9 @@
     try {
       const aoa = await leer(file);
       if (tipo === 'maestro') {
-        const m = Cias.leerMaestroGN6(aoa); EST.maestroGN6 = m; EST.maestroNombre = file.name;
-        try { localStorage.setItem('traductor-maestro-gn6-OTE-v2', JSON.stringify({ nombre: file.name, datos: [...m] })); } catch (e) {}
+        let m; try { m = Cias.leerMaestroGN6(aoa); } catch (e) { EST.maestroErr = e.message; pintar(); return; }
+        EST.maestroErr = ''; EST.maestroGN6 = m; EST.maestroNombre = file.name;
+        try { localStorage.setItem('traductor-pesos-promedio-OTE-v3', JSON.stringify({ nombre: file.name, datos: [...m] })); } catch (e) {}
         if (s.archivos && s.archivos.labor) await cargar('labor', s.archivos.labor);
         pintar(); return;
       }
@@ -166,10 +167,10 @@
         <label class="btn sm"><input type="file" accept=".xlsx,.xls,.xlsm" data-t="${t}" hidden>${f ? 'Cambiar archivo' : 'Subir archivo'}</label>
         <button type="button" class="btn ghost sm" data-plant="${t}">⬇ Plantilla</button>
         <div class="hint">${f ? esc(f.name) : 'Sin archivo'}</div>${n ? `<div class="okt">✓ ${n}</div>` : ''}${e ? `<div class="note bad">${esc(e)}</div>` : ''}</div>`;
-    }).join('') + (CIA === 'OTE' && LAB === 'cosecha' ? `<div class="ciaSlot${maestro() ? ' ok' : ''}"><b>Maestro GN6</b><span class="hint">ZONA + PROGRAMA + LOTE → GN6</span>
-        <label class="btn sm"><input type="file" accept=".xlsx,.xls" data-t="maestro" hidden>${maestro() ? 'Cambiar maestro' : 'Subir maestro'}</label>
+    }).join('') + (CIA === 'OTE' && LAB === 'cosecha' ? `<div class="ciaSlot${maestro() ? ' ok' : ''}"><b>Pesos promedio</b><span class="hint">PROGRAMA → peso promedio (GN6)</span>
+        <label class="btn sm"><input type="file" accept=".xlsx,.xls" data-t="maestro" hidden>${maestro() ? 'Cambiar archivo' : 'Subir archivo'}</label>
         <button type="button" class="btn ghost sm" data-plant="maestro">⬇ Plantilla</button>
-        <div class="hint">${maestro() ? esc(EST.maestroNombre || '') + ' · ' + fmtN(maestro().size) + ' lotes (queda guardado en este equipo)' : 'Sin maestro: GN6 saldrá en 0'}</div></div>` : '');
+        <div class="hint">${maestro() ? esc(EST.maestroNombre || '') + ' · ' + fmtN(maestro().size) + ' programas (queda guardado en este equipo)' : 'Sin pesos promedio: GN6 saldrá en 0'}${EST.maestroErr ? `<div class="note bad">${esc(EST.maestroErr)}</div>` : ''}</div></div>` : '');
     const hay = SLOTS.some(t => res[t]);
     $('ciaRes').hidden = !hay;
     if (!hay) return;
@@ -218,9 +219,9 @@
     $('ciaSlots').addEventListener('click', e => {
       const b = e.target.closest('button[data-plant]'); if (!b) return;
       const t = b.dataset.plant, tipo = t === 'labor' ? LAB : t;
-      const nombre = t === 'maestro' ? `${hoy()}_PLANTILLA_MAESTRO_GN6_OTE_COSECHA.xlsx` : `${hoy()}_PLANTILLA_${CIA}_${NOM_LAB[LAB].toUpperCase()}${t === 'labor' ? '' : '_' + ({ asistencia: 'ASISTENCIA', otros: 'OTROS_DESTAJOS', cuotas: 'CUOTAS' }[t])}.xlsx`;
+      const nombre = t === 'maestro' ? `${hoy()}_PLANTILLA_PESOS_PROMEDIO_OTE_COSECHA.xlsx` : `${hoy()}_PLANTILLA_${CIA}_${NOM_LAB[LAB].toUpperCase()}${t === 'labor' ? '' : '_' + ({ asistencia: 'ASISTENCIA', otros: 'OTROS_DESTAJOS', cuotas: 'CUOTAS' }[t])}.xlsx`;
       const filas = PLANT[tipo].map(r => [...r]);
-      if (t === 'maestro' && maestro()) for (const [k, v] of maestro()) filas.push([...k.split('|'), v]);
+      if (t === 'maestro' && maestro()) for (const [k, v] of maestro()) filas.push([k, v]);
       bajar(nombre, xlsx('DATOS', filas, notas(tipo)));
     });
     $('cQX').addEventListener('click', e => { const b = e.target.closest('button[data-q]'); if (b) { setQ(Number(b.dataset.q)); if (st().aoa && st().aoa.otros) { procesar('otros'); pintar(); } } });
