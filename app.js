@@ -152,10 +152,22 @@ sb.auth.onAuthStateChange((ev, session) => {
 
 function salirUI() { USUARIO = null; $('nbBar')?.remove(); $('nbHist')?.remove(); pantallaLogin('entrar'); }
 
+// Compañías a las que tiene acceso el usuario (TCO, OTE, STX). El súper administrador ve las tres.
+async function cargarCompanias(user) {
+  let lista = ['TCO'];
+  try {
+    const { data, error } = await sb.from('colaboradores').select('rol,companias').ilike('email', user.email).maybeSingle();
+    if (!error && data) lista = data.rol === 'SUPER ADMINISTRADOR' ? ['TCO', 'OTE', 'STX'] : (Array.isArray(data.companias) && data.companias.length ? data.companias : ['TCO']);
+  } catch (e) { /* sin la columna companias: solo TCO */ }
+  window.CIAS_PERMITIDAS = lista;
+  window.dispatchEvent(new Event('cias-permitidas'));
+}
+
 async function entrar(user) {
   USUARIO = user;
   const { data: ok, error } = await sb.rpc('es_colaborador');
   if (error || !ok) { await sb.auth.signOut(); pantallaLogin('entrar', 'Tu correo no está autorizado como colaborador. Pide acceso al administrador.'); return; }
+  await cargarCompanias(user);
   if (hashTipo === 'invite' || hashTipo === 'recovery') pantallaLogin('nueva'); else $('nbLogin')?.remove();
   $('nbBar')?.remove();
   document.body.insertAdjacentHTML('afterbegin', `<div id="nbBar"><span class="estado" id="nbEstado">Conectado</span><span>👤 ${esc(user.email)}</span><button type="button" id="nbBHist">🕘 Histórico</button><button type="button" id="nbSalir">Salir</button></div>`);
