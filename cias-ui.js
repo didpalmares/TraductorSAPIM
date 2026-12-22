@@ -70,7 +70,7 @@
     asistencia: [['Fecha', 'Cédula', 'Nombre', 'Cod. Criterio', 'Observación']],
     otros: [['Fecha', 'Cédula', 'Nombre', 'Valor', 'Concepto', 'Cod. Tipo']],
     cuotas: [['Fecha', 'Cédula', 'Nombre', 'Cod. Tipo Quota', 'Valor']],
-    maestro: [['ZONA', 'PROGRAMA', 'PESO PROMEDIO']],
+    maestro: [['ZONA', 'PROGRAMA', 'Cod. Tipo Palma', 'PESO PROMEDIO']],
   };
   function notas(tipo) {
     const n = [['Columna', 'Qué va'], ['Fecha', 'dd/mm/aaaa'], ['Cédula', 'Sin puntos']];
@@ -78,16 +78,16 @@
     if (tipo === 'otros') n.push(['Fecha', 'Opcional: si va vacía se usa el último día de la quincena'], ['Cod. Tipo', 'DPN si va vacío']);
     if (tipo === 'cuotas') n.push(['Cod. Tipo Quota', Object.keys(Cias.CAT.cuota).join(', ')], ['Valor', 'Porcentaje en decimal (1 = 100%) o pesos']);
     if (tipo === 'sanidad') n.push(['Código Sub Labor', Object.entries(Cias.CAT.sanSub).map(([k, v]) => `${k}=${v[0]}`).join(', ')], ['Grupo y Unidad', 'Opcionales: salen de la sub labor']);
-    if (tipo === 'cosecha') n.push(['Cod. Sub Labor', Object.entries(Cias.CAT.cosSub).map(([k, v]) => `${k}=${v}`).join(', ')], ['GN6', 'Peso promedio por zona + programa (archivo de pesos promedio)']);
+    if (tipo === 'cosecha') n.push(['Cod. Sub Labor', Object.entries(Cias.CAT.cosSub).map(([k, v]) => `${k}=${v}`).join(', ')], ['GN6', 'Peso promedio por zona + programa + tipo de palma (archivo de pesos promedio)']);
     if (tipo === 'aplicadores') n.push(['Inflorescencias 1ra Aplicación', 'Va en GN1'], ['Inflorescencias 2da Aplicación', 'Va en GN5 (opcional)'], ['Asistencia efectiva', 'No va en el archivo: el traductor la calcula (1 ÷ registros de la persona en el día; el día suma 1)'], ['Sigla Tipo Palma', 'A=OxG Palma Adulta, J=OxG Palma Joven, G=Guineensis'], ['Horas', 'Formato hora de Excel']);
-    if (tipo === 'maestro') n.push(['ZONA', 'Como viene en el cargue de cosecha'], ['PROGRAMA', 'Como viene en el cargue de cosecha (ej. 13Q, 7R-1, CLON)'], ['PESO PROMEDIO', 'Kg promedio por racimo; va en GN6. Un solo peso por zona y programa']);
+    if (tipo === 'maestro') return n.slice(0, 1).concat([['ZONA', 'Como viene en el cargue de cosecha'], ['PROGRAMA', 'Como viene en el cargue de cosecha (ej. 13Q, 7R-1, CLON)'], ['Cod. Tipo Palma', 'C = Comercial, H = Híbrido'], ['PESO PROMEDIO', 'Kg promedio por racimo; va en GN6. Un solo peso por zona, programa y tipo de palma']]);
     return n;
   }
 
   /* ---------- Maestro GN6 (se guarda en este navegador) ---------- */
   function maestro() {
     if (EST.maestroGN6) return EST.maestroGN6;
-    try { const g = JSON.parse(localStorage.getItem('traductor-pesos-promedio-OTE-v4') || 'null'); if (g) { EST.maestroGN6 = new Map(g.datos); EST.maestroNombre = g.nombre; } } catch (e) {}
+    try { const g = JSON.parse(localStorage.getItem('traductor-pesos-promedio-OTE-v5') || 'null'); if (g) { EST.maestroGN6 = new Map(g.datos); EST.maestroNombre = g.nombre; } } catch (e) {}
     return EST.maestroGN6 || null;
   }
 
@@ -128,7 +128,7 @@
       if (tipo === 'maestro') {
         let m; try { m = Cias.leerMaestroGN6(aoa); } catch (e) { EST.maestroErr = e.message; pintar(); return; }
         EST.maestroErr = ''; EST.maestroGN6 = m; EST.maestroNombre = file.name;
-        try { localStorage.setItem('traductor-pesos-promedio-OTE-v4', JSON.stringify({ nombre: file.name, datos: [...m] })); } catch (e) {}
+        try { localStorage.setItem('traductor-pesos-promedio-OTE-v5', JSON.stringify({ nombre: file.name, datos: [...m] })); } catch (e) {}
         if (s.archivos && s.archivos.labor) await cargar('labor', s.archivos.labor);
         pintar(); return;
       }
@@ -168,10 +168,10 @@
         <label class="btn sm"><input type="file" accept=".xlsx,.xls,.xlsm" data-t="${t}" hidden>${f ? 'Cambiar archivo' : 'Subir archivo'}</label>
         <button type="button" class="btn ghost sm" data-plant="${t}">⬇ Plantilla</button>
         <div class="hint">${f ? esc(f.name) : 'Sin archivo'}</div>${n ? `<div class="okt">✓ ${n}</div>` : ''}${e ? `<div class="note bad">${esc(e)}</div>` : ''}</div>`;
-    }).join('') + (CIA === 'OTE' && LAB === 'cosecha' ? `<div class="ciaSlot${maestro() ? ' ok' : ''}"><b>Pesos promedio</b><span class="hint">ZONA + PROGRAMA → peso promedio (GN6)</span>
+    }).join('') + (CIA === 'OTE' && LAB === 'cosecha' ? `<div class="ciaSlot${maestro() ? ' ok' : ''}"><b>Pesos promedio</b><span class="hint">ZONA + PROGRAMA + TIPO DE PALMA → peso promedio (GN6)</span>
         <label class="btn sm"><input type="file" accept=".xlsx,.xls" data-t="maestro" hidden>${maestro() ? 'Cambiar archivo' : 'Subir archivo'}</label>
         <button type="button" class="btn ghost sm" data-plant="maestro">⬇ Plantilla</button>
-        <div class="hint">${maestro() ? esc(EST.maestroNombre || '') + ' · ' + fmtN(maestro().size) + ' zona · programa (queda guardado en este equipo)' : 'Sin pesos promedio: GN6 saldrá en 0'}${EST.maestroErr ? `<div class="note bad">${esc(EST.maestroErr)}</div>` : ''}</div></div>` : '');
+        <div class="hint">${maestro() ? esc(EST.maestroNombre || '') + ' · ' + fmtN(maestro().size) + ' combinaciones (queda guardado en este equipo)' : 'Sin pesos promedio: GN6 saldrá en 0'}${EST.maestroErr ? `<div class="note bad">${esc(EST.maestroErr)}</div>` : ''}</div></div>` : '');
     const hay = SLOTS.some(t => res[t]);
     $('ciaRes').hidden = !hay;
     if (!hay) return;
