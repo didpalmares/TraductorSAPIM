@@ -1554,6 +1554,27 @@ function aplicarCalidadMant(res, calidad) {
   return res;
 }
 
+// La LABOR del archivo de asistencia manda en el GRUPO (por persona y quincena). Sin LABOR en la asistencia se conserva el grupo según sus sublabores.
+const LABOR_ASIS_MANT = Object.assign({}, GRUPO_MANT, { CQ: 'CQ', 'CONTROL QUIMICO': 'CQ', GUADANA: 'LGG', PD: 'PODA', AP: 'PODA', 'PODA Y APORQUE': 'PODA' });
+function grupoDesdeAsistencia(res, asis) {
+  const lab = new Map(), raras = new Map();
+  for (const a of asis.mapa.values()) {
+    if (!a.labor) continue;
+    const g = LABOR_ASIS_MANT[sinTildes(a.labor)];
+    if (!g) { raras.set(a.labor, (raras.get(a.labor) || 0) + 1); continue; }
+    const k = quincenaDe(a.fecha).label + '|' + a.cc, m = lab.get(k) || new Map(); m.set(g, (m.get(g) || 0) + 1); lab.set(k, m);
+  }
+  for (const [l, n] of raras) res.obs.push([null, null, null, null, null, 'GRUPO', `LABOR "${l}" del archivo de asistencia (${n} filas) no se reconoce: usa CQ, LGG, PODA o APORQUE`]);
+  const cG = res.col('GRUPO'), cC = res.col('CC'), cF = res.col('FECHA'), cN = res.col('NOMBRE'), cambios = new Map(), con = new Set();
+  res.rows.forEach(r => {
+    const k = quincenaDe(r[cF]).label + '|' + r[cC], m = lab.get(k); if (!m) return;
+    const g = [...m.entries()].sort((a, b) => b[1] - a[1])[0][0]; con.add(r[cC]);
+    if (r[cG] !== g) { if (r[cG] !== 'SIN GRUPO') cambios.set(k, [r[cN], r[cC], r[cG], g]); r[cG] = g; }
+  });
+  res.obs = res.obs.filter(o => !(o[5] === 'GRUPO' && con.has(o[3]) && String(o[6]).startsWith('Persona con labores de varios grupos')));
+  for (const [n, cc, a, g] of cambios.values()) res.obs.push([null, null, n, cc, null, 'GRUPO', `Grupo ${g} según la LABOR de la asistencia (por sus registros quedaba en ${a})`]);
+}
+
 // Normaliza Mantenimiento con despivoteo automático y cruce opcional con asistencia y revisión de calidad
 function normalizarMantenimientoCompleto(hdr, rows, asis, hppArchivo, calidad) {
   const hdr0 = (hdr || []).map(h => h == null ? '' : String(h));
@@ -1564,9 +1585,7 @@ function normalizarMantenimientoCompleto(hdr, rows, asis, hppArchivo, calidad) {
   if (asis) { cruce = cruzarAsistenciaMant(hdr, rows, asis); hdr = cruce.hdr; rows = cruce.rows; obsPre = cruce.obs.concat(asis.obs); }
   const res = normalizarMantenimiento(hdr, rows);
   if (asis) {
-    const lab = new Map(); for (const a of asis.mapa.values()) if (a.labor && GRUPO_MANT[a.labor]) lab.set(a.cc, GRUPO_MANT[a.labor]);
-    const cG = res.col('GRUPO'), cC = res.col('CC');
-    res.rows.forEach(r => { if (r[cG] === 'SIN GRUPO' && lab.has(r[cC])) r[cG] = lab.get(r[cC]); });
+    grupoDesdeAsistencia(res, asis);
   }
   res.obs = obsPre.concat(res.obs).sort((a, b) => ((a[0] || 0) - (b[0] || 0)));
   res.pivote = piv ? { subs: piv.subs, filasOrigen: piv.filasOrigen, filas: piv.rows.length } : null;
