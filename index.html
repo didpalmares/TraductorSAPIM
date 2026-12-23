@@ -391,6 +391,12 @@ body:not([data-cia="TCO"]) .hero .pills { display: none; }
       <label for="zonasIn">Archivo de zonas (opcional)</label> · solo si el cargue no trae la columna ZONA diligenciada. Debe tener FECHA, CC y ZONA.
       <div class="row" style="margin-top:6px"><input type="file" id="zonasIn" accept=".xlsx,.xls"><span id="zonasName" class="hint"></span></div>
     </div>
+    <div class="asisbox" id="optPen" hidden>
+      <div><b>Penalizaciones</b> <span class="hint">(opcional · solo si hubo en la quincena)</span><br>Una fila por penalización. Se asocia al cargue por <b>FECHA y CC</b>, y por LOTE si lo escribes; va en GENERICBOOLEAN1 (1 = penalizado). En SAP la persona recibe en zona el menor valor entre hectáreas y horas, y pierde la bonificación del mes. No aplica en ENTRENAMIENTO. Archivo: FECHA, CC, NOMBRE, LOTE, MOTIVO.</div>
+      <div class="row"><input type="file" id="penIn" accept=".xlsx,.xlsm,.xls" aria-label="Archivo de penalizaciones"><button type="button" class="btn ghost sm" id="bPlantillaPen">⬇ Plantilla de penalizaciones</button></div>
+      <div id="penName" class="hint"></div>
+      <div id="penInfo" class="hint" hidden></div>
+    </div>
     <div class="asisbox" id="optAsis" hidden>
       <div><b>Archivo de asistencia</b> <span class="hint">(criterio y concepto)</span><br>Se cruza con el transaccional por fecha y cédula: pone el criterio a cada día y <b>crea la novedad</b> de quien no laboró y no tiene registro. Por día (FECHA, CC, CRITERIO ASISTENCIA, CONCEPTO ASISTENCIA) o por rango (FECHA INICIO, FECHA FIN).</div>
       <div class="row"><input type="file" id="asisIn" accept=".xlsx,.xls" aria-label="Archivo de asistencia"><button type="button" class="btn ghost sm" id="bPlantillaAsis">⬇ Plantilla de asistencia</button></div>
@@ -801,6 +807,67 @@ function normalizar(hdrIn, rowsIn, zonas) {
   return { hdr, rows, obs, stats, grupos: grupos.size, col: n => hdr.findIndex(h => nk(h) === nk(n)) };
 }
 
+/* ===== Penalizaciones de Aplicadores =====
+   Archivo aparte (FECHA, CC, LOTE opcional). Marca una transacción en zona por penalización: PENALIZACIÓN = 1 → GENERICBOOLEAN1.
+   SAP (PM_APLICADORES_PENALIZACIONES) cuenta las marcas por quincena y mes. */
+const esPenalizado = v => ['1', 'SI', 'S', 'X', 'TRUE', 'VERDADERO'].includes(v == null ? '' : sinTildes(String(v).trim()));
+function leerPenalizaciones(hdr, rows) {
+  const ix = n => buscarCol(hdr, n), g = (r, i) => (i >= 0 ? r[i] : null), vacio = v => v == null || String(v).trim() === '';
+  const c = { F: ix(['FECHA', 'DATE']), CC: ix(['CC', 'CEDULA', 'IDENTIFICACION']), N: ix(['NOMBRE']), L: ix(['LOTE']), M: ix(['MOTIVO']), P: ix(['PENALIZACION', 'PENALIZACIÓN']) };
+  const faltan = [['FECHA', c.F], ['CC', c.CC]].filter(x => x[1] < 0).map(x => x[0]);
+  if (faltan.length) throw new Error('Al archivo de penalizaciones le faltan columnas: ' + faltan.join(', '));
+  const lista = [], malas = [];
+  rows.forEach((r, i) => {
+    if ((r || []).every(vacio)) return;
+    if (c.P >= 0) { // columna opcional 1/0
+      if (vacio(r[c.P]) || ['0', 'NO', 'N', 'FALSE', 'FALSO'].includes(sinTildes(String(r[c.P]).trim()))) return;
+      if (!esPenalizado(r[c.P])) { malas.push(`fila ${i + 2} (penalización "${r[c.P]}")`); return; }
+    }
+    const f = toSerial(r[c.F]), cc = toNum(r[c.CC]);
+    if (f == null || cc == null) { malas.push(`fila ${i + 2} (${f == null ? 'fecha' : 'cédula'})`); return; }
+    lista.push({ fecha: Math.trunc(f), cc: Math.trunc(cc), nombre: limpioMay(g(r, c.N)), lote: limpioMay(g(r, c.L)), motivo: limpioMay(g(r, c.M)) });
+  });
+  if (malas.length) throw new Error(`Penalizaciones: corrige ${malas.length} fila(s): ${malas.slice(0, 5).join(', ')}${malas.length > 5 ? '…' : ''}`);
+  if (!lista.length) throw new Error('El archivo de penalizaciones no tiene ninguna penalización.');
+  return { lista };
+}
+function aplicarPenalizaciones(res, pen) {
+  const col = n => res.hdr.findIndex(x => nk(x) === nk(n)), traia = col('PENALIZACIÓN') >= 0;
+  if (!pen && !traia) return res;
+  const nota = (f, n, cc, l, msg) => res.obs.push([null, f, n, cc, l, 'PENALIZACIÓN', msg]);
+  const st = { penalizaciones: 0, personas: 0, otraQuincena: 0, sinMarcar: 0, archivo: !!pen };
+  if (!traia) { const pos = col('LLAVE'); res.hdr.splice(pos, 0, 'PENALIZACIÓN'); res.rows.forEach(r => r.splice(pos, 0, null)); }
+  const cP = col('PENALIZACIÓN'), cF = col('FECHA'), cC = col('CC'), cN = col('NOMBRE'), cL = col('LOTE'), cZ = col('ZONA');
+  const ent = r => cZ >= 0 && r[cZ] === 'ENTRENAMIENTO', personas = new Set();
+  if (!pen) { // el cargue ya trae la columna
+    for (const r of res.rows) {
+      if (!esPenalizado(r[cP])) { r[cP] = null; continue; }
+      if (ent(r)) { r[cP] = null; st.sinMarcar++; nota(r[cF], r[cN], r[cC], r[cL], 'Penalización en ENTRENAMIENTO: no aplica, no se envía a SAP'); continue; }
+      r[cP] = 1; st.penalizaciones++; personas.add(r[cC]);
+    }
+  } else { // manda el archivo
+    const quin = new Set(), per = new Map();
+    for (const r of res.rows) {
+      r[cP] = null; if (r[cC] == null) continue;
+      const q = quincenaDe(r[cF]).label, k = q + '|' + r[cC]; quin.add(q);
+      if (!per.has(k)) per.set(k, []);
+      per.get(k).push(r);
+    }
+    for (const v of pen.lista) {
+      const q = quincenaDe(v.fecha).label;
+      if (!quin.has(q)) { st.otraQuincena++; nota(v.fecha, v.nombre, v.cc, v.lote, `Penalización de ${q}: no es la quincena de este cargue, no se envía aquí`); continue; }
+      const filas = per.get(q + '|' + v.cc), zona = (filas || []).filter(r => !ent(r)), dia = zona.filter(r => r[cF] === v.fecha);
+      if (!zona.length) { st.sinMarcar++; nota(v.fecha, v.nombre, v.cc, v.lote, filas ? `Penalización sin enviar: en ${q} solo tiene ENTRENAMIENTO` : `Penalización sin enviar: la persona no está en el cargue de ${q}`); continue; }
+      const enLote = v.lote ? dia.find(r => r[cL] === v.lote) : null, fila = enLote || dia[0] || (v.lote && zona.find(r => r[cL] === v.lote)) || zona[0];
+      fila[cP] = 1; st.penalizaciones++; personas.add(v.cc);
+      const donde = !dia.length ? `. Ese día no tiene transacción en zona: se marca la del ${dmy(fila[cF])}, lote ${fila[cL]}` : v.lote && !enLote ? `. El lote ${v.lote} no está ese día: se marca el lote ${fila[cL]}` : '';
+      nota(v.fecha, fila[cN], v.cc, fila[cL], `Penalizado en ${q}${v.motivo ? ` (${v.motivo})` : ''}: menor valor entre hectáreas y horas, sin bonificación del mes${donde}`);
+    }
+  }
+  st.personas = personas.size; res.penal = st; res.col = col;
+  return res;
+}
+
 /* ===== TXSTA / TXTA ===== */
 const H_STA = "ORDERID;LINENUMBER;SUBLINENUMBER;EVENTTYPEID;ACCOUNTINGDATE;PRODUCTID;PRODUCTNAME;PRODUCTDESCRIPTION;VALUE;UNITTYPEFORVALUE;NUMBEROFUNITS;UNITVALUE;UNITTYPEFORUNITVALUE;COMPENSATIONDATE;PAYMENTTERMS;PONUMBER;CHANNEL;ALTERNATEORDERNUMBER;DATASOURCE;NATIVECURRENCY;NATIVECURRENCYAMOUNT;DISCOUNTPERCENT;DISCOUNTTYPE;BILLTOCUSTID;BILLTOCONTACT;BILLTOCOMPANY;BILLTOAREACODE;BILLTOPHONE;BILLTOFAX;BILLTOADDRESS1;BILLTOADDRESS2;BILLTOADDRESS3;BILLTOCITY;BILLTOSTATE;BILLTOCOUNTRY;BILLTOPOSTALCODE;BILLTOINDUSTRY;BILLTOGEOGRAPHY;SHIPTOCUSTID;SHIPTOCONTACT;SHIPTOCOMPANY;SHIPTOAREACODE;SHIPTOPHONE;SHIPTOFAX;SHIPTOADDRESS1;SHIPTOADDRESS2;SHIPTOADDRESS3;SHIPTOCITY;SHIPTOSTATE;SHIPTOCOUNTRY;SHIPTOPOSTALCODE;SHIPTOINDUSTRY;SHIPTOGEOGRAPHY;OTHERTOCUSTID;OTHERTOCONTACT;OTHERTOCOMPANY;OTHERTOAREACODE;OTHERTOPHONE;OTHERTOFAX;OTHERTOADDRESS1;OTHERTOADDRESS2;OTHERTOADDRESS3;OTHERTOCITY;OTHERTOSTATE;OTHERTOCOUNTRY;OTHERTOPOSTALCODE;OTHERTOINDUSTRY;OTHERTOGEOGRAPHY;REASONID;COMMENTS;BUSINESSUNITNAME;GENERICATTRIBUTE1;GENERICATTRIBUTE2;GENERICATTRIBUTE3;GENERICATTRIBUTE4;GENERICATTRIBUTE5;GENERICATTRIBUTE6;GENERICATTRIBUTE7;GENERICATTRIBUTE8;GENERICATTRIBUTE9;GENERICATTRIBUTE10;GENERICATTRIBUTE11;GENERICATTRIBUTE12;GENERICATTRIBUTE13;GENERICATTRIBUTE14;GENERICATTRIBUTE15;GENERICATTRIBUTE16;GENERICATTRIBUTE17;GENERICATTRIBUTE18;GENERICATTRIBUTE19;GENERICATTRIBUTE20;GENERICATTRIBUTE21;GENERICATTRIBUTE22;GENERICATTRIBUTE23;GENERICATTRIBUTE24;GENERICATTRIBUTE25;GENERICATTRIBUTE26;GENERICATTRIBUTE27;GENERICATTRIBUTE28;GENERICATTRIBUTE29;GENERICATTRIBUTE30;GENERICATTRIBUTE31;GENERICATTRIBUTE32;GENERICNUMBER1;UNITTYPEFORGENERICNUMBER1;GENERICNUMBER2;UNITTYPEFORGENERICNUMBER2;GENERICNUMBER3;UNITTYPEFORGENERICNUMBER3;GENERICNUMBER4;UNITTYPEFORGENERICNUMBER4;GENERICNUMBER5;UNITTYPEFORGENERICNUMBER5;GENERICNUMBER6;UNITTYPEFORGENERICNUMBER6;GENERICDATE1;GENERICDATE2;GENERICDATE3;GENERICDATE4;GENERICDATE5;GENERICDATE6;GENERICBOOLEAN1;GENERICBOOLEAN2;GENERICBOOLEAN3;GENERICBOOLEAN4;GENERICBOOLEAN5;GENERICBOOLEAN6;";
 const H_TA = "ORDERID;LINENUMBER;SUBLINENUMBER;EVENTTYPEID;PAYEEID 3;PAYEETYPE 5;POSITIONNAME 3;TITLENAME 3;GENERICATTRIBUTE1;GENERICATTRIBUTE2;GENERICATTRIBUTE3;GENERICATTRIBUTE4;GENERICATTRIBUTE5;GENERICATTRIBUTE6;GENERICATTRIBUTE7;GENERICATTRIBUTE8;GENERICATTRIBUTE9;GENERICATTRIBUTE10;GENERICATTRIBUTE11;GENERICATTRIBUTE12;GENERICATTRIBUTE13;GENERICATTRIBUTE14;GENERICATTRIBUTE15;GENERICATTRIBUTE16;GENERICNUMBER1;UNITTYPEFORGENERICNUMBER1;GENERICNUMBER2;UNITTYPEFORGENERICNUMBER2;GENERICNUMBER3;UNITTYPEFORGENERICNUMBER3;GENERICNUMBER4;UNITTYPEFORGENERICNUMBER4;GENERICNUMBER5;UNITTYPEFORGENERICNUMBER5;GENERICNUMBER6;UNITTYPEFORGENERICNUMBER6;GENERICDATE1;GENERICDATE2;GENERICDATE3;GENERICDATE4;GENERICDATE5;GENERICDATE6;GENERICBOOLEAN1;GENERICBOOLEAN2;GENERICBOOLEAN3;GENERICBOOLEAN4;GENERICBOOLEAN5;GENERICBOOLEAN6;";
@@ -828,6 +895,7 @@ function exportarSAP(res) {
       GENERICATTRIBUTE9: entero(g(r, 'BALÓN (POST-ANTESIS PASADA)')),
       GENERICATTRIBUTE10: hms(g(r, 'HI')), GENERICATTRIBUTE11: hms(g(r, 'HF')), GENERICATTRIBUTE12: hms(g(r, 'TI')),
     });
+    v.GENERICBOOLEAN1 = esPenalizado(g(r, 'PENALIZACIÓN')) && g(r, 'ZONA') !== 'ENTRENAMIENTO' ? '1' : '0'; // 1 = penalizado, nunca vacío
     for (let i = 1; i <= 6; i++) { v['GENERICNUMBER' + i] = gn[i]; v['UNITTYPEFORGENERICNUMBER' + i] = gn[i] !== '' ? 'QUANTITY' : ''; }
     sta.push(colsSta.map(k => String(v[k]).replace(/;/g, ',')).join(';') + ';');
     const t = Object.fromEntries(colsTa.map(k => [k, '']));
@@ -1518,7 +1586,7 @@ function normalizarMantenimientoCompleto(hdr, rows, asis, hppArchivo, calidad) {
   return res;
 }
 
-if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, { despivotarMant, leerAsistenciaMant, cruzarAsistenciaMant, normalizarMantenimientoCompleto, CRITERIOS_MANT, cargarHPP, leerHPPMant, aplicarHPPMant, leerCalidadMant, aplicarCalidadMant });
+if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, { despivotarMant, leerAsistenciaMant, cruzarAsistenciaMant, normalizarMantenimientoCompleto, CRITERIOS_MANT, cargarHPP, leerHPPMant, aplicarHPPMant, leerCalidadMant, aplicarCalidadMant, leerPenalizaciones, aplicarPenalizaciones });
 
 /* ===== OTROS DESTAJOS (ET_OTROS_DESTAJOS) =====
    Data cruda: FECHA, CC, NOMBRE, LABOR, COD NOVEDAD, VALOR, DESCRIPCIÓN, CONCEPTO. Un registro = un pago; La unidad de VALUE se pone sola según el código (UNITTYPEFORVALUE y GA8).
@@ -1875,7 +1943,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
 (() => {
   const $ = id => document.getElementById(id);
   const fmtN = (n, d = 0) => Number(n).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const ESTADOS = {}; let ASIS = null, HPPF = null, CALF = null, VCERO = [], OVR = new Map(), EDIT = new Set(), NOMBRES = new Map(), RES = null, EXP = null, STAMP = '', BASE = '', ZONAS = null, EXTRA = [], Q = 1, LABOR = 'aplicadores', ARCHIVO = null;
+  const ESTADOS = {}; let ASIS = null, HPPF = null, CALF = null, PENF = null, VCERO = [], OVR = new Map(), EDIT = new Set(), NOMBRES = new Map(), RES = null, EXP = null, STAMP = '', BASE = '', ZONAS = null, EXTRA = [], Q = 1, LABOR = 'aplicadores', ARCHIVO = null;
   /* Labor (contexto) y pestaña dentro de ella: Otros destajos, Arrendamiento y Descuentos van dentro de cada labor */
   const CTXS = ['aplicadores', 'cosecha', 'mantenimiento', 'sanidad'];
   const CTX_NOM = { aplicadores: 'APLICADORES', cosecha: 'COSECHA', mantenimiento: 'MANTENIMIENTO', sanidad: 'SANIDAD' };
@@ -1918,7 +1986,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
         ['Exporta', 'Excel con observaciones, TXSTA, TXTA y PLQU con separador ; y CRLF.'],
       ],
       zonas: true,
-      normalizar: (h, r) => normalizar(h, r, ZONAS), exportar: exportarSAP,
+      penal: true, normalizar: (h, r) => aplicarPenalizaciones(normalizar(h, r, ZONAS), PENF), exportar: exportarSAP,
       cuotas: [
         { key: 'HA', nombre: 'Q_APLICADORES_METAQ_HA', unidad: 'QUANTITY', label: 'Meta HA', def: 78 },
         { key: 'HORAS', nombre: 'Q_APLICADORES_METAQ_HORAS', unidad: 'QUANTITY', label: 'Meta horas', def: 65 },
@@ -2110,7 +2178,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     $('dropHint').textContent = cfg.hint;
     $('bPlantilla').textContent = '⬇ Descargar plantilla de ' + cfg.nombre;
     $('steps').innerHTML = cfg.pasos.map(([b, t]) => `<li><b>${b}</b>${t}</li>`).join('');
-    $('optZonas').hidden = !cfg.zonas; $('optAsis').hidden = !cfg.asistencia; $('optManual').hidden = LABOR !== 'otros'; $('optArr').hidden = LABOR !== 'arrendamiento'; $('optDsc').hidden = LABOR !== 'descuentos'; pintarManual(); gxPintarLista('arrendamiento'); gxPintarLista('descuentos');
+    $('optZonas').hidden = !cfg.zonas; $('optPen').hidden = !cfg.penal; $('optAsis').hidden = !cfg.asistencia; $('optManual').hidden = LABOR !== 'otros'; $('optArr').hidden = LABOR !== 'arrendamiento'; $('optDsc').hidden = LABOR !== 'descuentos'; pintarManual(); gxPintarLista('arrendamiento'); gxPintarLista('descuentos');
     // metas
     const cfgM = LM(), LS = 'normalizador-metas-' + metaKey();
     let saved = null; try { saved = JSON.parse(localStorage.getItem(LS) || (metaKey() === 'aplicadores' ? localStorage.getItem('normalizador-aplicadores-metas') : 'null') || 'null'); } catch (e) {}
@@ -2119,7 +2187,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
       ? `Cuotas de ${CTX_TIT[CTX]} para las personas de estos otros destajos: cada una toma la cuota general de la labor y se puede editar una a una (las ediciones se comparten con la pestaña Transacciones y metas). La meta mensual en SAP es la suma de Q1 + Q2.`
       : 'Las metas cambian quincena a quincena. La meta mensual en SAP es la suma de Q1 + Q2. ' + (cfg.notaCuotas || '');
     $('metaErr').hidden = true; $('iPlqu').textContent = '';
-    ARCHIVO = null; RES = null; OVR = ovrCtx(); EDIT = new Set(); EXTRA = []; NOMBRES = new Map(); VCERO = []; ASIS = null; HPPF = null; CALF = null; $('calName').textContent = ''; $('calIn').value = ''; $('asisName').textContent = ''; $('asisIn').value = ''; $('hppIn').value = ''; $('hppName').textContent = 'Tabla base: ' + HPP_MANT.size + ' lotes'; $('cruceInfo').hidden = true; $('extraName').textContent = ''; $('extraIn').value = ''; $('detQ').value = ''; $('detSolo').checked = false; $('fueraQ').hidden = true; $('detalle').hidden = true; $('bDetalle').textContent = 'Ver detalle por persona'; $('fileName').innerHTML = ''; $('err').hidden = true;
+    ARCHIVO = null; RES = null; OVR = ovrCtx(); EDIT = new Set(); EXTRA = []; NOMBRES = new Map(); VCERO = []; ASIS = null; HPPF = null; CALF = null; PENF = null; $('penName').textContent = ''; $('penIn').value = ''; $('penInfo').hidden = true; $('calName').textContent = ''; $('calIn').value = ''; $('asisName').textContent = ''; $('asisIn').value = ''; $('hppIn').value = ''; $('hppName').textContent = 'Tabla base: ' + HPP_MANT.size + ' lotes'; $('cruceInfo').hidden = true; $('extraName').textContent = ''; $('extraIn').value = ''; $('detQ').value = ''; $('detSolo').checked = false; $('fueraQ').hidden = true; $('detalle').hidden = true; $('bDetalle').textContent = 'Ver detalle por persona'; $('fileName').innerHTML = ''; $('err').hidden = true;
     ['pResumen', 'pSap', 'pMetas', 'pObs'].forEach(id => $(id).hidden = true);
     try { localStorage.setItem('normalizador-labor', LABOR); } catch (e) {}
   }
@@ -2128,7 +2196,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     if (CTX === 'cosecha' && SUB === 'principal') return; // Cosecha tiene su propio panel
     if (!RES) { delete ESTADOS[clave()]; return; }
     ESTADOS[clave()] = {
-      ARCHIVO, RES, EXP, STAMP, BASE, VCERO, OVR, EDIT, EXTRA, NOMBRES, ASIS, HPPF, CALF, calName: $('calName').textContent, asisName: $('asisName').textContent, hppName: $('hppName').textContent,
+      ARCHIVO, RES, EXP, STAMP, BASE, VCERO, OVR, EDIT, EXTRA, NOMBRES, ASIS, HPPF, CALF, PENF, penName: $('penName').textContent, calName: $('calName').textContent, asisName: $('asisName').textContent, hppName: $('hppName').textContent,
       extraName: $('extraName').textContent, Q, mes: $('mes').value,
       metas: Object.fromEntries(LM().cuotas.map(q => [q.key, $('m_' + q.key).value])),
       detalle: !$('detalle').hidden, detQ: $('detQ').value, detSolo: $('detSolo').checked,
@@ -2137,7 +2205,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
   }
   function restaurarEstado() {
     const e = ESTADOS[clave()]; if (!e) return;
-    ({ ARCHIVO, RES, EXP, STAMP, BASE, VCERO, OVR, EDIT, EXTRA, NOMBRES, ASIS, HPPF, CALF } = e); OVR = ovrCtx(); $('calName').textContent = e.calName || ''; $('asisName').textContent = e.asisName; $('hppName').textContent = e.hppName;
+    ({ ARCHIVO, RES, EXP, STAMP, BASE, VCERO, OVR, EDIT, EXTRA, NOMBRES, ASIS, HPPF, CALF, PENF } = e); OVR = ovrCtx(); $('penName').textContent = e.penName || ''; $('calName').textContent = e.calName || ''; $('asisName').textContent = e.asisName; $('hppName').textContent = e.hppName;
     $('fileName').innerHTML = ''; if (ARCHIVO) { const s = document.createElement('span'); s.className = 'file-chip'; s.textContent = ARCHIVO.name; $('fileName').appendChild(s); }
     $('extraName').textContent = e.extraName;
     for (const [k, v] of Object.entries(e.metas)) $('m_' + k).value = v;
@@ -2635,7 +2703,13 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Hoja1'); XLSX.utils.book_append_sheet(wb, wi, 'Instrucciones');
     guardar(nombrePlantilla('REVISION_CALIDAD'), blobPlantilla(wb));
   };
+  function pintarPenal() {
+    const el = $('penInfo'), p = LABOR === 'aplicadores' && RES && RES.penal; el.hidden = !p; if (!p) return;
+    el.innerHTML = `<b>${fmtN(p.personas)} persona${p.personas === 1 ? '' : 's'} penalizada${p.personas === 1 ? '' : 's'}</b> en este cargue` + (p.archivo ? '' : ' (columna PENALIZACIÓN del cargue)')
+      + (p.sinMarcar ? ` · <span class="rojo">⚠ ${fmtN(p.sinMarcar)} sin enviar</span>` : '') + (p.otraQuincena ? ` · <span class="rojo">⚠ ${fmtN(p.otraQuincena)} de otra quincena, no se envían aquí</span>` : '') + '. El detalle queda en Observaciones (PENALIZACIÓN).';
+  }
   function pintarCruce() {
+    pintarPenal();
     const el = $('cruceInfo'), x = RES && RES.cruce, pv = RES && RES.pivote, hp = RES && RES.hpp, ca = RES && RES.calidad;
     const faltaCal = LABOR === 'mantenimiento' && RES && !ca && RES.rows.some(r => ['CQ', 'LGG'].includes(r[RES.col('GRUPO')]));
     if (!x && !pv && !(hp && hp.filas) && !ca && !faltaCal) { el.hidden = true; return; }
@@ -2658,6 +2732,26 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     else if (pv && !ASIS) partes.push('Sin archivo de asistencia: se usa el criterio que trae el transaccional.');
     el.innerHTML = partes.join('<br>'); el.hidden = false;
   }
+  // Penalizaciones de Aplicadores
+  $('penIn').addEventListener('change', async e => {
+    const file = e.target.files[0], limpiar = () => { PENF = null; $('penName').textContent = ''; $('penInfo').hidden = true; };
+    if (!file) { limpiar(); if (ARCHIVO) procesar(); return; }
+    try {
+      const { hdr, rows } = await leer(file);
+      PENF = leerPenalizaciones((hdr || []).map(h => h == null ? '' : String(h)), rows);
+      $('penName').textContent = `${file.name} · ${fmtN(PENF.lista.length)} ${PENF.lista.length === 1 ? 'penalización' : 'penalizaciones'}`;
+      if (ARCHIVO) procesar(); else toast('Penalizaciones cargadas. Ahora sube el transaccional.');
+    } catch (err) { limpiar(); e.target.value = ''; toast(err.message); if (ARCHIVO) procesar(); }
+  });
+  $('bPlantillaPen').onclick = () => {
+    const P = [['FECHA', 'Obligatoria', 'Día trabajado que se penaliza (dd/mm/aaaa). Define la quincena', '15/12/2026'], ['CC', 'Obligatoria', 'Cédula del aplicador, solo números', '1087000000'], ['NOMBRE', 'Opcional', 'Nombre del aplicador', 'PEREZ GOMEZ JUAN'],
+      ['LOTE', 'Opcional', 'Lote mal ejecutado. Si va vacío se marca un lote de ese día', 'IT21'], ['MOTIVO', 'Opcional', 'Motivo. Sale en Observaciones, no va a SAP', 'MALA APLICACIÓN']];
+    const ws = XLSX.utils.aoa_to_sheet([P.map(x => x[0])]); ws['!cols'] = [12, 14, 34, 10, 34].map(w => ({ wch: w })); ws['!autofilter'] = { ref: ws['!ref'] };
+    const wi = XLSX.utils.aoa_to_sheet([['Plantilla de penalizaciones · Aplicadores'], ['Llena la Hoja1 desde la fila 2, una fila por penalización. Escribe solo a las personas penalizadas.'], ['Efecto en SAP: en zona se paga el menor valor entre hectáreas y horas, y se pierde la bonificación del mes.'], ['Alcance: en la Q1 afecta la Q1 y la Q2 del mismo mes; en la Q2 solo la Q2. No pasa a otro mes. No aplica en ENTRENAMIENTO.'], [], ['COLUMNA', 'CÓMO LLENARLA', 'DESCRIPCIÓN', 'EJEMPLO'], ...P]);
+    wi['!cols'] = [30, 30, 70, 22].map(w => ({ wch: w }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Hoja1'); XLSX.utils.book_append_sheet(wb, wi, 'Instrucciones');
+    guardar(nombrePlantilla('PENALIZACIONES'), blobPlantilla(wb));
+  };
   $('zonasIn').addEventListener('change', async e => {
     const file = e.target.files[0];
     if (!file) { ZONAS = null; $('zonasName').textContent = ''; procesar(); return; }
