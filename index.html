@@ -398,6 +398,9 @@ body:not([data-cia="TCO"]) .hero .pills { display: none; }
       <div style="margin-top:12px"><b>Hojas por palma y ciclo</b> <span class="hint">(PODA y APORQUE · opcional)</span><br>Van en la transacción (GENERICNUMBER1) y SAP las toma de ahí. El CICLO va en GENERICNUMBER2. Si no subes archivo se usa la tabla base de la web; si el transaccional trae las columnas HOJAS POR PALMA y CICLO, esas mandan. Archivo: LOTE, HOJAS POR PALMA, CICLO.</div>
       <div class="row"><input type="file" id="hppIn" accept=".xlsx,.xls" aria-label="Archivo de hojas por palma"><button type="button" class="btn ghost sm" id="bPlantillaHpp">⬇ Plantilla de hojas por palma</button></div>
       <div id="hppName" class="hint"></div>
+      <div style="margin-top:12px"><b>Revisión de calidad</b> <span class="hint">(CQ y LGG · para el bono de calidad)</span><br>Bono de calidad: al menos una revisión <b>Buena</b> y ninguna <b>Mala</b> en la quincena. La web marca una transacción por persona (GENERICBOOLEAN2 = buena, GENERICBOOLEAN1 = mala). Sin este archivo, nadie recibe el bono. Archivo: FECHA, CC, NOMBRE, LABOR, LOTE, CALIDAD; también puedes subir el consolidado con la hoja Evaluacion_Calidad_Labor.</div>
+      <div class="row"><input type="file" id="calIn" accept=".xlsx,.xlsm,.xls" aria-label="Archivo de revisión de calidad"><button type="button" class="btn ghost sm" id="bPlantillaCal">⬇ Plantilla de revisión de calidad</button></div>
+      <div id="calName" class="hint"></div>
     </div>
     <ul class="steps" id="steps"></ul>
     <div id="err" class="note bad" hidden></div>
@@ -1085,7 +1088,7 @@ function exportarMantenimiento(res) {
       GENERICNUMBER1: num(g(r, 'HOJAS POR PALMA') ?? 0), UNITTYPEFORGENERICNUMBER1: 'QUANTITY',
       GENERICNUMBER2: num(g(r, 'CICLO') ?? 0), UNITTYPEFORGENERICNUMBER2: 'QUANTITY',
       GENERICNUMBER5: num(g(r, 'TE')), GENERICNUMBER6: num(g(r, 'ASISTENCIA EFECTIVA')),
-      GENERICBOOLEAN1: '0', GENERICBOOLEAN2: '0',
+      GENERICBOOLEAN1: g(r, 'REVISIÓN CALIDAD') === 'MALA' ? '1' : '0', GENERICBOOLEAN2: g(r, 'REVISIÓN CALIDAD') === 'BUENA' ? '1' : '0',
     });
     v.UNITTYPEFORGENERICNUMBER5 = v.GENERICNUMBER5 !== '' ? 'QUANTITY' : '';
     v.UNITTYPEFORGENERICNUMBER6 = v.GENERICNUMBER6 !== '' ? 'QUANTITY' : '';
@@ -1428,8 +1431,63 @@ function aplicarHPPMant(res, hppArchivo, colOrigen, colCiclo) {
   return res;
 }
 
-// Normaliza Mantenimiento con despivoteo automático y cruce opcional con asistencia
-function normalizarMantenimientoCompleto(hdr, rows, asis, hppArchivo) {
+/* ===== Revisión de calidad (CQ y LGG) =====
+   SAP lee GENERICBOOLEAN1 = calidad negativa y GENERICBOOLEAN2 = calidad positiva. El bono de calidad es por persona y quincena:
+   se paga con al menos una revisión Buena y ninguna Mala. Por eso se marca UNA sola transacción por persona y quincena. */
+const HOJA_CALIDAD = 'Evaluacion_Calidad_Labor';
+const VALOR_CALIDAD = { BUENA: 'BUENA', BUENO: 'BUENA', B: 'BUENA', MALA: 'MALA', MALO: 'MALA', M: 'MALA' };
+function leerCalidadMant(hdr, rows) {
+  const ix = n => buscarCol(hdr, n);
+  const c = { F: ix(['FECHA', 'DATE']), CC: ix(['CC', 'CEDULA', 'IDENTIFICACION']), N: ix(['NOMBRE', 'RESPONSABLE']), LAB: ix(['LABOR', 'LABOR_A_REV']), L: ix(['LOTE']), CAL: ix(['CALIDAD', 'CALIDAD_LAB']) };
+  const faltan = [['FECHA', c.F], ['CC', c.CC], ['CALIDAD', c.CAL]].filter(x => x[1] < 0).map(x => x[0]);
+  if (faltan.length) throw new Error('Al archivo de revisión de calidad le faltan columnas: ' + faltan.join(', '));
+  const lista = [], malas = [], g = (r, i) => (i >= 0 ? r[i] : null);
+  rows.forEach((r, i) => {
+    if ([c.F, c.CC, c.CAL].every(k => r[k] == null || r[k] === '')) return;
+    const f = toSerial(r[c.F]), cc = toNum(r[c.CC]), cal = VALOR_CALIDAD[sinTildes(r[c.CAL] ?? '')];
+    if (f == null || cc == null || !cal) { malas.push(`fila ${i + 2} (${f == null ? 'fecha' : cc == null ? 'cédula' : 'calidad "' + (r[c.CAL] ?? '') + '"'})`); return; }
+    lista.push({ fecha: Math.trunc(f), cc: Math.trunc(cc), nombre: limpioMay(g(r, c.N)), labor: limpioMay(g(r, c.LAB)), lote: limpioMay(g(r, c.L)), cal });
+  });
+  if (malas.length) throw new Error(`Revisión de calidad: corrige ${malas.length} fila(s) sin fecha, sin cédula o con calidad distinta de Buena o Mala: ${malas.slice(0, 5).join(', ')}${malas.length > 5 ? '…' : ''}`);
+  if (!lista.length) throw new Error('El archivo de revisión de calidad no tiene filas.');
+  return { lista };
+}
+function aplicarCalidadMant(res, calidad) {
+  const ya = res.col('REVISIÓN CALIDAD'); // un normalizado que se vuelve a subir ya trae la columna: manda el archivo nuevo
+  if (ya >= 0) { res.hdr.splice(ya, 1); res.rows.forEach(r => r.splice(ya, 1)); res.col = n => res.hdr.findIndex(x => nk(x) === nk(n)); }
+  const c = res.col, cF = c('FECHA'), cC = c('CC'), cN = c('NOMBRE'), cG = c('GRUPO'), cCr = c('CRITERIO ASISTENCIA'), cCa = c('CANTIDAD'), cL = c('LOTE');
+  const per = new Map(), quin = new Set(), marca = new Map(), st = { revisiones: 0, otraQuincena: 0, buenas: 0, malas: 0, sinRevision: 0, sinMarcar: 0 };
+  res.rows.forEach(r => {
+    if (r[cC] == null) return;
+    const q = quincenaDe(r[cF]).label, k = q + '|' + r[cC]; quin.add(q);
+    if (!per.has(k)) per.set(k, { q, cc: r[cC], nombre: r[cN], grupo: r[cG], filas: [], rev: [] });
+    if (r[cCr] === 'A') per.get(k).filas.push(r);
+  });
+  const nota = (f, n, cc, l, msg) => res.obs.push([null, f, n, cc, l, 'REVISIÓN CALIDAD', msg]);
+  for (const v of calidad.lista) {
+    const q = quincenaDe(v.fecha).label; if (!quin.has(q)) { st.otraQuincena++; continue; }
+    st.revisiones++;
+    const p = per.get(q + '|' + v.cc);
+    if (p) p.rev.push(v); else { st.sinMarcar++; nota(v.fecha, v.nombre, v.cc, v.lote, `Revisión ${v.cal} de una persona que no está en el cargue de ${q}: no se envía a SAP`); }
+  }
+  for (const p of per.values()) {
+    if (p.grupo !== 'CQ' && p.grupo !== 'LGG') { if (p.rev.length) { st.sinMarcar += p.rev.length; nota(null, p.nombre, p.cc, null, `Revisión de calidad de una persona del grupo ${p.grupo}: su bono no usa calidad, no se envía a SAP`); } continue; }
+    if (!p.rev.length) { st.sinRevision++; nota(null, p.nombre, p.cc, null, `Sin revisión de calidad en ${p.q}: no recibe el bono de calidad`); continue; }
+    const cal = p.rev.some(v => v.cal === 'MALA') ? 'MALA' : 'BUENA', dias = new Set(p.rev.filter(v => v.cal === cal).map(v => v.fecha));
+    const util = p.filas.filter(r => toNum(r[cCa]) > 0), fila = util.find(r => dias.has(r[cF])) || util[0] || p.filas[0];
+    if (!fila) { st.sinMarcar += p.rev.length; nota(null, p.nombre, p.cc, null, `Tiene revisión ${cal} pero ningún día laborado en ${p.q}: no hay transacción donde enviarla`); continue; }
+    marca.set(fila, cal); st[cal === 'MALA' ? 'malas' : 'buenas']++;
+    if (cal === 'MALA') nota(fila[cF], p.nombre, p.cc, fila[cL], `Revisión MALA en ${p.q}: no recibe el bono de calidad`);
+  }
+  const pos = c('LLAVE');
+  res.hdr.splice(pos, 0, 'REVISIÓN CALIDAD'); res.rows.forEach(r => r.splice(pos, 0, marca.get(r) || null));
+  res.col = n => res.hdr.findIndex(x => nk(x) === nk(n));
+  res.calidad = st;
+  return res;
+}
+
+// Normaliza Mantenimiento con despivoteo automático y cruce opcional con asistencia y revisión de calidad
+function normalizarMantenimientoCompleto(hdr, rows, asis, hppArchivo, calidad) {
   const hdr0 = (hdr || []).map(h => h == null ? '' : String(h));
   const cHpp0 = buscarCol(hdr0, ['HOJAS POR PALMA', 'HPP']), cCic0 = buscarCol(hdr0, ['CICLO', 'CICLO PODA']);
   let piv = despivotarMant(hdr, rows), obsPre = [];
@@ -1455,11 +1513,12 @@ function normalizarMantenimientoCompleto(hdr, rows, asis, hppArchivo) {
   };
   const origen = sacar(cHpp0), origenC = sacar(cCic0);
   aplicarHPPMant(res, hppArchivo, origen, origenC);
+  if (calidad) aplicarCalidadMant(res, calidad);
   res.obs.sort((a, b) => ((a[0] || 0) - (b[0] || 0)));
   return res;
 }
 
-if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, { despivotarMant, leerAsistenciaMant, cruzarAsistenciaMant, normalizarMantenimientoCompleto, CRITERIOS_MANT, cargarHPP, leerHPPMant, aplicarHPPMant });
+if (typeof module !== 'undefined' && module.exports) Object.assign(module.exports, { despivotarMant, leerAsistenciaMant, cruzarAsistenciaMant, normalizarMantenimientoCompleto, CRITERIOS_MANT, cargarHPP, leerHPPMant, aplicarHPPMant, leerCalidadMant, aplicarCalidadMant });
 
 /* ===== OTROS DESTAJOS (ET_OTROS_DESTAJOS) =====
    Data cruda: FECHA, CC, NOMBRE, LABOR, COD NOVEDAD, VALOR, DESCRIPCIÓN, CONCEPTO. Un registro = un pago; La unidad de VALUE se pone sola según el código (UNITTYPEFORVALUE y GA8).
@@ -1816,7 +1875,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
 (() => {
   const $ = id => document.getElementById(id);
   const fmtN = (n, d = 0) => Number(n).toLocaleString('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d });
-  const ESTADOS = {}; let ASIS = null, HPPF = null, VCERO = [], OVR = new Map(), EDIT = new Set(), NOMBRES = new Map(), RES = null, EXP = null, STAMP = '', BASE = '', ZONAS = null, EXTRA = [], Q = 1, LABOR = 'aplicadores', ARCHIVO = null;
+  const ESTADOS = {}; let ASIS = null, HPPF = null, CALF = null, VCERO = [], OVR = new Map(), EDIT = new Set(), NOMBRES = new Map(), RES = null, EXP = null, STAMP = '', BASE = '', ZONAS = null, EXTRA = [], Q = 1, LABOR = 'aplicadores', ARCHIVO = null;
   /* Labor (contexto) y pestaña dentro de ella: Otros destajos, Arrendamiento y Descuentos van dentro de cada labor */
   const CTXS = ['aplicadores', 'cosecha', 'mantenimiento', 'sanidad'];
   const CTX_NOM = { aplicadores: 'APLICADORES', cosecha: 'COSECHA', mantenimiento: 'MANTENIMIENTO', sanidad: 'SANIDAD' };
@@ -1883,7 +1942,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
         ['Calcula', 'TE, ASISTENCIA EFECTIVA (las novedades van en 0), GRUPO (CQ, LGG, PODA) y LLAVE.'],
         ['Exporta', 'Excel con observaciones, TXSTA, TXTA y PLQU de días y horas.'],
       ],
-      normalizar: (h, r) => normalizarMantenimientoCompleto(h, r, ASIS, HPPF), exportar: exportarMantenimiento, asistencia: true,
+      normalizar: (h, r) => normalizarMantenimientoCompleto(h, r, ASIS, HPPF, CALF), exportar: exportarMantenimiento, asistencia: true,
       plantillaAsis: [["FECHA","Obligatoria","Día (dd/mm/aaaa). Una fila por persona y día","21/11/2026"],["CC","Obligatoria","Cédula, solo números","1004000000"],["NOMBRE","Opcional","Si va vacío se toma del transaccional","PEREZ GOMEZ JUAN"],["CUADRILLA","Opcional","Si va vacía se toma del transaccional","2"],["LABOR","Opcional","Labor de la persona (PODA, APORQUE, CQCC…): da el GRUPO a quien solo tiene novedades","PODA"],["CRITERIO ASISTENCIA","Obligatoria","A, F, I, PR, PNR, EN, CP, V, SP, IND, EMO, EX o R","F"]],
       cuotas: [
         { key: 'DIAS', nombre: 'Q_MANTENIMIENTO_META_DIAS_Q', unidad: 'INTEGER', label: 'Meta días', def: 13 },
@@ -2060,7 +2119,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
       ? `Cuotas de ${CTX_TIT[CTX]} para las personas de estos otros destajos: cada una toma la cuota general de la labor y se puede editar una a una (las ediciones se comparten con la pestaña Transacciones y metas). La meta mensual en SAP es la suma de Q1 + Q2.`
       : 'Las metas cambian quincena a quincena. La meta mensual en SAP es la suma de Q1 + Q2. ' + (cfg.notaCuotas || '');
     $('metaErr').hidden = true; $('iPlqu').textContent = '';
-    ARCHIVO = null; RES = null; OVR = ovrCtx(); EDIT = new Set(); EXTRA = []; NOMBRES = new Map(); VCERO = []; ASIS = null; HPPF = null; $('asisName').textContent = ''; $('asisIn').value = ''; $('hppIn').value = ''; $('hppName').textContent = 'Tabla base: ' + HPP_MANT.size + ' lotes'; $('cruceInfo').hidden = true; $('extraName').textContent = ''; $('extraIn').value = ''; $('detQ').value = ''; $('detSolo').checked = false; $('fueraQ').hidden = true; $('detalle').hidden = true; $('bDetalle').textContent = 'Ver detalle por persona'; $('fileName').innerHTML = ''; $('err').hidden = true;
+    ARCHIVO = null; RES = null; OVR = ovrCtx(); EDIT = new Set(); EXTRA = []; NOMBRES = new Map(); VCERO = []; ASIS = null; HPPF = null; CALF = null; $('calName').textContent = ''; $('calIn').value = ''; $('asisName').textContent = ''; $('asisIn').value = ''; $('hppIn').value = ''; $('hppName').textContent = 'Tabla base: ' + HPP_MANT.size + ' lotes'; $('cruceInfo').hidden = true; $('extraName').textContent = ''; $('extraIn').value = ''; $('detQ').value = ''; $('detSolo').checked = false; $('fueraQ').hidden = true; $('detalle').hidden = true; $('bDetalle').textContent = 'Ver detalle por persona'; $('fileName').innerHTML = ''; $('err').hidden = true;
     ['pResumen', 'pSap', 'pMetas', 'pObs'].forEach(id => $(id).hidden = true);
     try { localStorage.setItem('normalizador-labor', LABOR); } catch (e) {}
   }
@@ -2069,7 +2128,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     if (CTX === 'cosecha' && SUB === 'principal') return; // Cosecha tiene su propio panel
     if (!RES) { delete ESTADOS[clave()]; return; }
     ESTADOS[clave()] = {
-      ARCHIVO, RES, EXP, STAMP, BASE, VCERO, OVR, EDIT, EXTRA, NOMBRES, ASIS, HPPF, asisName: $('asisName').textContent, hppName: $('hppName').textContent,
+      ARCHIVO, RES, EXP, STAMP, BASE, VCERO, OVR, EDIT, EXTRA, NOMBRES, ASIS, HPPF, CALF, calName: $('calName').textContent, asisName: $('asisName').textContent, hppName: $('hppName').textContent,
       extraName: $('extraName').textContent, Q, mes: $('mes').value,
       metas: Object.fromEntries(LM().cuotas.map(q => [q.key, $('m_' + q.key).value])),
       detalle: !$('detalle').hidden, detQ: $('detQ').value, detSolo: $('detSolo').checked,
@@ -2078,7 +2137,7 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
   }
   function restaurarEstado() {
     const e = ESTADOS[clave()]; if (!e) return;
-    ({ ARCHIVO, RES, EXP, STAMP, BASE, VCERO, OVR, EDIT, EXTRA, NOMBRES, ASIS, HPPF } = e); OVR = ovrCtx(); $('asisName').textContent = e.asisName; $('hppName').textContent = e.hppName;
+    ({ ARCHIVO, RES, EXP, STAMP, BASE, VCERO, OVR, EDIT, EXTRA, NOMBRES, ASIS, HPPF, CALF } = e); OVR = ovrCtx(); $('calName').textContent = e.calName || ''; $('asisName').textContent = e.asisName; $('hppName').textContent = e.hppName;
     $('fileName').innerHTML = ''; if (ARCHIVO) { const s = document.createElement('span'); s.className = 'file-chip'; s.textContent = ARCHIVO.name; $('fileName').appendChild(s); }
     $('extraName').textContent = e.extraName;
     for (const [k, v] of Object.entries(e.metas)) $('m_' + k).value = v;
@@ -2550,10 +2609,40 @@ cargarHPP([["CS01", 7.9, 239], ["CS02", 6.9, 239], ["CS03", 7, 239], ["CS04", 7.
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Hoja1');
     guardar(nombrePlantilla('HOJAS_POR_PALMA'), blobPlantilla(wb));
   };
+  // Revisión de calidad: la plantilla de la web o el consolidado (se lee solo su hoja de evaluación)
+  async function leerCalidad(file) {
+    const buf = await file.arrayBuffer(), nombres = XLSX.read(buf, { type: 'array', bookSheets: true }).SheetNames;
+    const hoja = nombres.find(n => sinTildes(n) === sinTildes(HOJA_CALIDAD)) || nombres.find(n => n === 'Hoja1') || nombres[0];
+    const aoa = XLSX.utils.sheet_to_json(XLSX.read(buf, { type: 'array', cellDates: false, sheets: hoja }).Sheets[hoja], { header: 1, raw: true, defval: null, blankrows: true });
+    return leerCalidadMant((aoa[0] || []).map(h => h == null ? '' : String(h)), aoa.slice(1));
+  }
+  $('calIn').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) { CALF = null; $('calName').textContent = ''; if (ARCHIVO) procesar(); return; }
+    try {
+      CALF = await leerCalidad(file);
+      const n = CALF.lista.length, m = CALF.lista.filter(v => v.cal === 'MALA').length;
+      $('calName').textContent = `${file.name} · ${fmtN(n)} revisiones (Buena ${fmtN(n - m)}, Mala ${fmtN(m)})`;
+      if (ARCHIVO) procesar(); else toast('Revisión de calidad cargada. Ahora sube el transaccional.');
+    } catch (err) { CALF = null; $('calName').textContent = ''; e.target.value = ''; toast(err.message); if (ARCHIVO) procesar(); }
+  });
+  $('bPlantillaCal').onclick = () => {
+    const P = [['FECHA', 'Obligatoria', 'Fecha de la revisión (dd/mm/aaaa). Define la quincena', '15/12/2026'], ['CC', 'Obligatoria', 'Cédula del trabajador revisado, solo números', '1004000000'], ['NOMBRE', 'Opcional', 'Nombre del trabajador', 'PEREZ GOMEZ JUAN'],
+      ['LABOR', 'Opcional', 'CQ o LGG', 'LGG'], ['LOTE', 'Opcional', 'Lote revisado', 'IS20'], ['CALIDAD', 'Obligatoria', 'Buena o Mala', 'Buena']];
+    const ws = XLSX.utils.aoa_to_sheet([P.map(x => x[0])]); ws['!cols'] = [12, 14, 34, 10, 10, 12].map(w => ({ wch: w })); ws['!autofilter'] = { ref: ws['!ref'] };
+    const wi = XLSX.utils.aoa_to_sheet([['Plantilla de revisión de calidad · Mantenimiento'], ['Llena la Hoja1 desde la fila 2, una fila por revisión. Incluye las buenas y las malas.'], ['Bono de calidad (CQ y LGG): al menos una revisión Buena y ninguna Mala en la quincena. Con una sola Mala, o sin revisión, no hay bono.'], [], ['COLUMNA', 'CÓMO LLENARLA', 'DESCRIPCIÓN', 'EJEMPLO'], ...P]);
+    wi['!cols'] = [30, 30, 70, 22].map(w => ({ wch: w }));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Hoja1'); XLSX.utils.book_append_sheet(wb, wi, 'Instrucciones');
+    guardar(nombrePlantilla('REVISION_CALIDAD'), blobPlantilla(wb));
+  };
   function pintarCruce() {
-    const el = $('cruceInfo'), x = RES && RES.cruce, pv = RES && RES.pivote, hp = RES && RES.hpp;
-    if (!x && !pv && !(hp && hp.filas)) { el.hidden = true; return; }
+    const el = $('cruceInfo'), x = RES && RES.cruce, pv = RES && RES.pivote, hp = RES && RES.hpp, ca = RES && RES.calidad;
+    const faltaCal = LABOR === 'mantenimiento' && RES && !ca && RES.rows.some(r => ['CQ', 'LGG'].includes(r[RES.col('GRUPO')]));
+    if (!x && !pv && !(hp && hp.filas) && !ca && !faltaCal) { el.hidden = true; return; }
     const partes = [];
+    if (ca && !ca.revisiones) partes.push('<b>Revisión de calidad:</b> <span class="rojo">⚠ el archivo no tiene revisiones de la quincena del cargue: nadie recibe el bono de calidad.</span>');
+    else if (ca) partes.push(`<b>Revisión de calidad:</b> ${fmtN(ca.buenas)} personas con calidad Buena (bono), ${fmtN(ca.malas)} con Mala, ${fmtN(ca.sinRevision)} sin revisión` + (ca.sinMarcar ? ` · <span class="rojo">⚠ ${fmtN(ca.sinMarcar)} revisiones sin enviar</span>` : '') + (ca.otraQuincena ? ` · ${fmtN(ca.otraQuincena)} revisiones de otras quincenas no se usan` : '') + '. El detalle queda en Observaciones (REVISIÓN CALIDAD).');
+    else if (faltaCal) partes.push('<b>Revisión de calidad:</b> <span class="rojo">⚠ sin archivo: nadie de CQ ni LGG recibe el bono de calidad.</span>');
     if (hp && hp.filas) partes.push(`<b>Hojas por palma:</b> ${fmtN(hp.filas)} filas de PODA/APORQUE con HPP en GENERICNUMBER1 (` + [hp.transaccional && `${fmtN(hp.transaccional)} del transaccional`, hp.archivo && `${fmtN(hp.archivo)} del archivo`, hp.base && `${fmtN(hp.base)} de la tabla base`].filter(Boolean).join(', ') + ')' + (hp.sinHPP ? ` · <span class="rojo">⚠ ${fmtN(hp.sinHPP)} filas sin HPP (lotes ${hp.lotesSin.join(', ')}): van en 0</span>` : '') + '.');
     if (hp && hp.filas && hp.ciclo) partes.push(`<b>Ciclo:</b> GENERICNUMBER2 (` + [hp.ciclo.transaccional && `${fmtN(hp.ciclo.transaccional)} del transaccional`, hp.ciclo.archivo && `${fmtN(hp.ciclo.archivo)} del archivo`, hp.ciclo.base && `${fmtN(hp.ciclo.base)} de la tabla base`].filter(Boolean).join(', ') + ')' + (hp.ciclo.sin ? ` · <span class="rojo">⚠ ${fmtN(hp.ciclo.sin)} filas sin ciclo (lotes ${hp.ciclo.lotesSin.slice(0, 12).join(', ')}${hp.ciclo.lotesSin.length > 12 ? '…' : ''})</span>` : '') + '.');
     if (pv) partes.push(`<b>Despivoteo:</b> ${fmtN(pv.filasOrigen)} filas con columnas ${pv.subs.join(', ')} → ${fmtN(pv.filas)} filas (una por sublabor).`);
